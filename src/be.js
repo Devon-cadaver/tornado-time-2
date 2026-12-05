@@ -19,6 +19,7 @@ import { Hits } from './hits.js';
 import { Chain } from './chain.js';
 import { Targets } from './targets.js';
 import { Mix, EXTRA } from './mix.js';
+import { Foes } from './tt2foes.js';
 const SEE_KINDS = new Set(['saucer', 'tripod', 'zombies', 'riot', 'villains', 'kaiju', 'worm']); // see-through helps: someone in the streets to keep in sight
 import { ZombiesCtl, RiotCtl, FloodCtl, VolcanoCtl, DustCtl, BlizzardCtl, SolarCtl, NukeCtl, ReactorCtl, RoamingHoleCtl, TripodCtl, VillainsCtl, WormCtl, KaijuCtl } from './be-more.js';
 
@@ -57,7 +58,7 @@ class TornadoCtl {
   get alive() { return this.tw.alive; }
   // Tornado Time 2: a joystick, as in Tornado Time. Where the finger lands is the stick's middle; the way it is pushed is the way the storm goes, and it keeps going that way when let go
   // a tap (no push) sends the storm to that spot, as in Tornado Time; pushing the stick takes over again
-  down(x, z) { this.tapAt = [x, z]; this.tapT = performance.now(); this.pushed = false; } move() {} up() { if (this.tapAt && !this.pushed && performance.now() - this.tapT < 350) { this.goal = this.tapAt; this.k = 1; const D = this.be.D; D.strike(this.tapAt[0], this.tapAt[1], { from: this.tw.H * 0.95 }); } this.tapAt = null; } // and a bolt of lightning where you tapped, as in Tornado Time
+  down(x, z) { this.tapAt = [x, z]; this.tapT = performance.now(); this.pushed = false; } move() {} up() { const sp = this.be.lastUp; this.be.lastUp = null; if (this.tapAt && !this.pushed && performance.now() - this.tapT < 350 && !(sp && this.be.foes && this.be.foes.tap(sp.x, sp.y))) { this.goal = this.tapAt; this.k = 1; const D = this.be.D; D.strike(this.tapAt[0], this.tapAt[1], { from: this.tw.H * 0.95 }); } this.tapAt = null; } // and a bolt of lightning where you tapped, as in Tornado Time
   update(h) {
     const S = STICK, c = this.be.g.camera, tg = this.be.g.controls.target; // the stick is read on the screen (tt2.js): up the screen is away from the camera, however it is turned
     if (S.on && S.m > 0.12) { this.pushed = true; this.goal = null; let fx = tg.x - c.position.x, fz = tg.z - c.position.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const wx = -fz * S.x - fx * S.y, wz = fx * S.x - fz * S.y, wl = Math.hypot(wx, wz) || 1; this.dx = wx / wl; this.dz = wz / wl; this.k = 0.45 + 0.75 * S.m; }
@@ -310,7 +311,7 @@ export class BeTheDisaster {
       driving = true; this.ctl.down(p.x, p.z);
     });
     dom.addEventListener('pointermove', (e) => { if (this.dead || !driving || held.size !== 1 || !this.ctl) return; const p = at(e); if (p) this.ctl.move(p.x, p.z); });
-    const up = (e) => { held.delete(e.pointerId); if (!this.dead && driving && !held.size) { driving = false; if (this.ctl) this.ctl.up(); } };
+    const up = (e) => { held.delete(e.pointerId); if (!this.dead && driving && !held.size) { driving = false; this.lastUp = e.type === 'pointerup' ? { x: e.clientX, y: e.clientY } : null; if (this.ctl) this.ctl.up(); } };
     dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
   }
 
@@ -320,6 +321,7 @@ export class BeTheDisaster {
     if (g.radio && this.started) g.radio.cue(this.kind); // on the air (the first time, radio.begin does it)
     this.started = true;
     if (this.gauge) this.gauge.cancel();
+    if (this.foes) { this.foes.dispose(); this.foes = null; }
     g.resetWorld(); g.setSpeed(1); D.boats.auto = false; // nobody comes to the rescue
     this.t = 0; this.score = 0; this.tick = 0; this.shown = 0; this.said10 = false; this.pts = 0; this.raw = 0; this.mixT = 0;
     this.hits.reset(); this.wrecked = new WeakSet(); this.chain.reset(); this.extra = 0; this.targets.pick(); this.mix.reset();
@@ -328,7 +330,7 @@ export class BeTheDisaster {
     // a few outbreaks already under way, for some extra chaos
     for (let k = 0; k < 3; k++) { const w = p.snapWalkable(B.x0 + 80 + Math.random() * (B.x1 - B.x0 - 160), B.z0 + 80 + Math.random() * (B.z1 - B.z0 - 160), 20); if (w) p.infectAt(w[0], w[1], 5); }
     const k = this.kind;
-    if (k === 'tornado') { this.ctl = new TornadoCtl(this, B.x0 + 90, cz); g.lookAt(B.x0 + 90, cz, 210); g.controls.maxPolarAngle = 0.62; g.controls.minPolarAngle = 0.5; } // (Tornado Time 2: looking down steeply, as in Tornado Time, so the buildings do not hide the storm)
+    if (k === 'tornado') { this.ctl = new TornadoCtl(this, B.x0 + 90, cz); g.lookAt(B.x0 + 90, cz, 210); g.controls.maxPolarAngle = 0.62; g.controls.minPolarAngle = 0.5; this.foes = new Foes(this); } // (Tornado Time 2: looking down steeply, as in Tornado Time, so the buildings do not hide the storm)
     else if (k === 'saucer') { this.ctl = new SaucerCtl(this, cx, cz); g.lookAt(cx, cz, 380); }
     else if (k === 'sinkhole') { this.ctl = new SinkholeCtl(this); g.lookAt(cx, cz, 420); }
     else if (k === 'quake') { this.ctl = new QuakeCtl(this); g.lookAt(cx, cz, 450); }
@@ -400,6 +402,7 @@ export class BeTheDisaster {
     this.gauge.update(dt);
     if (this.gauge.active) { const R = SIZED[this.gauge.kind].ring(this.gauge.v), d = g.camera.position.distanceTo(g.controls.target), want = Math.min(g.controls.maxDistance || 1100, R * 3); if (want > d + 5) g.zoomTo = want; }
     this.t += sdt;
+    if (this.foes) this.foes.update(sdt); // the storm's enemies (Tornado Time 2)
     const f = this.ctl && this.ctl.follow && this.ctl.follow();
     if (f) { // the camera rides along with a moving disaster
       const tg = g.controls.target, k = 1 - Math.exp(-dt * (this.kind === 'tornado' ? 7 : 2.2)), dx = (f[0] - tg.x) * k, dz = (f[1] - tg.z) * k;
@@ -439,7 +442,7 @@ export class BeTheDisaster {
   }
 
   finish() {
-    this.ended = true;
+    this.ended = true; if (this.foes) { this.foes.dispose(); this.foes = null; }
     const g = this.g, G = this.got || { b: 0, dead: 0, abd: 0, cars: 0, fires: 0 };
     this.gauge.cancel();
     if (this.ctl && this.ctl.up) this.ctl.up();

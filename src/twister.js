@@ -164,7 +164,7 @@ export class Twister {
 
   grow(m) {
     if (!this.player) return;
-    this.mass = (this.mass || 0) + m;
+    this.mass = Math.max(0, (this.mass || 0) + m); // (Tornado Time 2: an enemy's blow can shrink it, never below its start)
     const target = this.massTarget || 12000;
     this.size = Math.min(3, (this.size0 ?? 1) + (3 - (this.size0 ?? 1)) * Math.min(1, this.mass / target)); // Tornado Time 2: from its starting size up to 3
     this.applySize();

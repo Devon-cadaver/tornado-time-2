@@ -1,0 +1,295 @@
+// Tornado Time 2: the storm's enemies, ported from Tornado Time 1 (src/ally/main.js, foes.js). Seeding planes spray and shrink
+// the storm, a storm chaser films it (and calls in another plane if it gets away), tanks shell it, and a rival twister roams:
+// bigger than you it hurts, smaller and you swallow it. A tap on any of them zaps it with lightning instead of moving the storm.
+import * as THREE from 'three';
+import { Twister } from './twister.js';
+import { CURVE } from './curve.js';
+
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const BX = new THREE.BoxGeometry(1, 1, 1), CY = new THREE.CylinderGeometry(0.5, 0.5, 1, 8), SP = new THREE.SphereGeometry(1, 6, 4), RING = new THREE.RingGeometry(0.86, 1, 40);
+const L = (c) => new THREE.MeshLambertMaterial({ color: c });
+const M = { white: L(0xf2f2f2), orange: L(0xf07a28), dark: L(0x2a2e33), glass: L(0x5a86a8), steel: L(0x8a9096), dsteel: L(0x4a5056), tire: L(0x1a1a1c), olive: L(0x4a5a32), light: L(0x5e6e40), black: L(0x1c2018) };
+M.lamp = new THREE.MeshBasicMaterial({ color: 0xfff2c0 }); M.spray = new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.8, depthWrite: false }); M.shell = new THREE.MeshBasicMaterial({ color: 0xffc060 });
+const part = (par, mat, sx, sy, sz, x, y, z, geo = BX) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); par.add(m); return m; };
+
+function makePlane() { // the cloud seeder (TT1 units.js), wingspan about 40 here
+  const g = new THREE.Group(), props = [];
+  part(g, M.white, 0.42, 0.42, 2.4, 0, 0, 0); part(g, M.glass, 0.36, 0.2, 0.45, 0, 0.2, 0.75); part(g, M.orange, 3.4, 0.08, 0.6, 0, 0.05, 0.1); part(g, M.white, 1.3, 0.06, 0.38, 0, 0.05, -1.05); part(g, M.orange, 0.06, 0.5, 0.42, 0, 0.3, -1.05);
+  for (const x of [-0.9, 0.9]) { part(g, M.white, 0.22, 0.22, 0.6, x, 0, 0.35); props.push(part(g, M.dark, 0.9, 0.06, 0.06, x, 0, 0.67)); }
+  for (const x of [-1.5, 1.5]) part(g, M.orange, 0.12, 0.12, 0.3, x, -0.06, 0.05);
+  g.userData.props = props; g.scale.setScalar(12); return g;
+}
+function makeChaser() { // the storm chaser's armoured truck (TT1 units.js)
+  const g = new THREE.Group();
+  part(g, M.steel, 0.95, 0.42, 1.9, 0, 0.42, 0); part(g, M.steel, 0.82, 0.32, 1.05, 0, 0.78, -0.15); part(g, M.glass, 0.78, 0.04, 0.42, 0, 0.82, 0.52).rotation.x = -0.55;
+  for (const x of [-0.42, 0.42]) { part(g, M.glass, 0.02, 0.18, 0.32, x, 0.8, -0.05); part(g, M.dsteel, 0.06, 0.34, 1.75, x * 1.12, 0.32, 0.02); }
+  part(g, M.dsteel, 1.0, 0.36, 0.12, 0, 0.36, 1.0).rotation.x = 0.35;
+  for (let i = 0; i < 5; i++) part(g, M.lamp, 0.09, 0.08, 0.04, -0.24 + i * 0.12, 0.3, 1.08);
+  for (const z of [0.6, -0.4, -0.72]) for (const x of [-0.46, 0.46]) part(g, M.tire, 0.34, 0.14, 0.34, x, 0.17, z, CY).rotation.z = Math.PI / 2;
+  part(g, M.steel, 0.42, 0.18, 0.4, 0, 1.03, -0.2); part(g, M.glass, 0.38, 0.1, 0.36, 0, 1.08, -0.2);
+  const mast = new THREE.Group(); mast.position.set(0, 1.12, -0.25); g.add(mast); part(mast, M.dsteel, 0.04, 0.55, 0.04, 0, 0.28, 0); part(mast, M.dsteel, 0.6, 0.03, 0.03, 0, 0.52, 0); g.userData.mast = mast;
+  const fm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  g.userData.flash = part(g, fm, 0.6, 0.6, 0.6, 0, 1.0, 0.4, SP); g.userData.fm = fm; g.scale.setScalar(5.5); return g;
+}
+function makeTank() { // the army's tank (TT1 units.js): tracks, hull, turret and a long gun
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) { part(g, M.black, 0.24, 0.26, 1.7, s * 0.42, 0.14, 0); part(g, M.olive, 0.3, 0.03, 1.66, s * 0.42, 0.285, 0); }
+  part(g, M.black, 0.6, 0.2, 1.4, 0, 0.2, 0); part(g, M.olive, 0.98, 0.2, 1.22, 0, 0.4, -0.06); part(g, M.light, 0.98, 0.06, 0.5, 0, 0.4, 0.66).rotation.x = 0.5;
+  const tur = new THREE.Group(); tur.position.set(0, 0.62, -0.05); g.add(tur);
+  part(tur, M.olive, 0.6, 0.22, 0.66, 0, 0, 0); part(tur, M.light, 0.46, 0.18, 0.2, 0, -0.01, 0.4); part(tur, M.dsteel, 0.5, 0.14, 0.2, 0, 0, -0.42); part(tur, M.black, 0.09, 0.95, 0.09, 0, 0, 0.92, CY).rotation.x = Math.PI / 2;
+  g.userData.tur = tur; g.scale.setScalar(6); return g;
+}
+
+const CSS = `.tt2foe{position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:none;font:700 11px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;will-change:transform;text-align:center;white-space:nowrap}
+.tt2foe .i{font-size:20px;line-height:1}.tt2foe .a{position:absolute;left:50%;top:50%;width:0;height:0;font-size:13px;color:#ffd24a}.tt2foe .a b{position:absolute;left:-6px;top:-8px;font-weight:700}
+.tt2foe .bar{width:46px;height:5px;background:#0008;border-radius:3px;overflow:hidden;margin:2px auto 0}.tt2foe .bar i{display:block;height:100%;width:0;background:#ffd24a}
+.tt2foe.tag{font-size:12px;padding:2px 7px;border-radius:9px;background:#000a}`;
+
+export class Foes {
+  constructor(be) {
+    this.be = be; this.g = be.g; this.D = be.D; this.scene = be.D.ctx.scene; this.t = 0; this.planes = []; this.tanks = []; this.pulled = []; this.shots = []; this.drops = []; this.chaser = null; this.rival = null; this.els = [];
+    this.seedT = rnd(30, 40); this.chaserT = rnd(24, 30); this.rivalT = rnd(46, 56); this.tankT = 40; this.extra = 0; this.seeded = 0; this.zapCd = 0; this.popT = 0; this.v = new THREE.Vector3();
+    if (!document.getElementById('tt2foe-css')) { const s = document.createElement('style'); s.id = 'tt2foe-css'; s.textContent = CSS; document.head.appendChild(s); }
+    for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(SP, M.spray); m.visible = false; m.userData.life = 0; this.scene.add(m); this.drops.push(m); }
+    const P = this.P; for (let i = 0; i < 3; i++) this.spawnTank(P);
+  }
+  get ctl() { return this.be.ctl; }
+  get P() { return this.be.ctl && this.be.ctl.tw; }
+  rank() { const s = this.P.size; return clamp(Math.floor((s - 0.5) / 2.5 * 5.99), 0, 5); }
+  speed() { const p = this.P; return p.speed * (1 + p.size * 0.15); }
+  toast(t, ms = 2200) { this.g.toast(t, ms); }
+  pts(n, x, y, z, label) { this.be.extra += n; this.be.hits.pop(x, y, z, label + ' +' + n); } // score, and the number floats up where it happened
+  grow(m) { this.P.grow(m); const c = this.ctl; if (c) c.boostT = Math.max(c.boostT || 0, 2.2); } // feeding on an enemy: bigger, and a short speed boost
+  shrink(m, x, z) { this.P.grow(-m); if (this.popT <= 0) { this.popT = 0.6; this.be.hits.pop(x ?? this.P.x, 40, z ?? this.P.z, '-SIZE', 'car'); } }
+  boom(x, y, z, s = 1) { const f = this.D.ctx.fire; f.burst(x, y, z, 12, 5 * s); f.burst(x + 3 * s, y, z - 2 * s, 8, 4 * s); f.dustCloud(x, z, 7 * s, 12 * s); this.D.shake(0.35 * s); }
+  scr(x, y, z) { // the screen point of a world point, bent the way the world is
+    const c = this.g.camera, r = this.g.renderer.domElement.getBoundingClientRect(), t = CURVE.c.value, v = this.v;
+    v.set(x, y - CURVE.k.value * ((x - t.x) ** 2 + (z - t.y) ** 2), z).project(c);
+    return { x: (v.x * 0.5 + 0.5) * r.width + r.left, y: (-v.y * 0.5 + 0.5) * r.height + r.top, vx: v.x, vy: v.y, on: v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.92, ok: v.z < 1, r };
+  }
+  mark(icon, cls = '') { const e = document.createElement('div'); e.className = 'tt2foe ' + cls; e.innerHTML = '<span class="i">' + icon + '</span><div class="a"><b>▲</b></div><div class="bar"><i></i></div>'; document.body.appendChild(e); this.els.push(e); return e; }
+  unmark(e) { if (e) { e.remove(); const i = this.els.indexOf(e); if (i >= 0) this.els.splice(i, 1); } }
+  // an arrow at the screen edge when it is off screen; on screen the marker hides (or, with bar, shows the progress bar over it)
+  edge(e, x, y, z, bar) {
+    const s = this.scr(x, y, z), W = s.r.width, H = s.r.height;
+    if (s.on) { e.style.display = bar != null ? 'block' : 'none'; e.firstChild.style.display = 'none'; e.children[1].style.display = 'none'; e.children[2].style.display = bar != null ? 'block' : 'none'; if (bar != null) { e.children[2].firstChild.style.width = Math.round(bar * 100) + '%'; e.style.transform = 'translate(' + s.x + 'px,' + (s.y - 50) + 'px) translate(-50%,-50%)'; } return; }
+    let vx = s.vx, vy = s.vy; if (!s.ok) { vx = -vx; vy = -vy; }
+    const a = Math.atan2(vy, vx), k = 0.86 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), sx = s.r.left + (Math.cos(a) * k * 0.5 + 0.5) * W, sy = s.r.top + (-Math.sin(a) * k * 0.5 + 0.5) * H;
+    e.style.display = 'block'; e.firstChild.style.display = 'block'; e.children[1].style.display = 'block'; e.children[2].style.display = 'none';
+    e.children[1].style.transform = 'rotate(' + (Math.PI / 2 - a) + 'rad) translateY(-24px)'; e.style.transform = 'translate(' + clamp(sx, 24, innerWidth - 24) + 'px,' + clamp(sy, 90, innerHeight - 40) + 'px) translate(-50%,-50%)';
+  }
+
+  // ---------- roads: a vehicle follows the street grid toward a spot, turning at crossings
+  roadPoint(dmin, dmax) {
+    const B = this.g.city.bounds, P = this.P, pe = this.g.people;
+    for (let i = 0; i < 90; i++) { const x = rnd(B.x0 + 30, B.x1 - 30), z = rnd(B.z0 + 30, B.z1 - 30), d = Math.hypot(x - P.x, z - P.z); if (d > dmin && d < dmax && pe.onRoad(x, z)) return [x, z]; }
+    const a = rnd(0, 6.28), d = (dmin + dmax) / 2; return [clamp(P.x + Math.cos(a) * d, B.x0 + 30, B.x1 - 30), clamp(P.z + Math.sin(a) * d, B.z0 + 30, B.z1 - 30)];
+  }
+  drive(v, wx, wz, sp, dt) {
+    const pe = this.g.people; v.tt = (v.tt || 0) - dt;
+    if (v.tt <= 0) {
+      v.tt = 0.25; const l = Math.hypot(wx - v.x, wz - v.z) || 1, ux = (wx - v.x) / l, uz = (wz - v.z) / l; let best = null, bs = -9;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!pe.onRoad(v.x + dx * 12, v.z + dz * 12)) continue; const s = dx * ux + dz * uz + (dx === v.dx && dz === v.dz ? 0.4 : 0) - (dx === -v.dx && dz === -v.dz ? 0.8 : 0); if (s > bs) { bs = s; best = [dx, dz]; } }
+      v.free = !best; if (best) { v.dx = best[0]; v.dz = best[1]; }
+    }
+    if (v.free) { const l = Math.hypot(wx - v.x, wz - v.z) || 1; v.dx = (wx - v.x) / l; v.dz = (wz - v.z) / l; } // off the streets: straight across
+    v.x += v.dx * sp * dt; v.z += v.dz * sp * dt; v.g.position.set(v.x, 0, v.z);
+    const want = Math.atan2(v.dx, v.dz); let d = want - v.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); v.g.rotation.y += d * Math.min(1, dt * 5);
+  }
+  face(v, tx, tz, dt) { const want = Math.atan2(tx - v.x, tz - v.z); let d = want - v.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); v.g.rotation.y += d * Math.min(1, dt * 3); }
+
+  // ---------- being pulled into the storm: a spiral up the funnel, then a bang
+  pull(g, onDone) { const P = this.P; this.pulled.push({ g, t: 0, a: Math.atan2(g.position.z - P.z, g.position.x - P.x), r: Math.max(6, Math.hypot(g.position.x - P.x, g.position.z - P.z)), y0: g.position.y, s0: g.scale.x, onDone }); }
+  updatePulled(dt) {
+    const P = this.P;
+    for (let i = this.pulled.length - 1; i >= 0; i--) {
+      const o = this.pulled[i]; o.t += dt; const k = Math.min(1, o.t / 1.4), a = o.a + k * 10, r = o.r * (1 - k * 0.8);
+      o.g.position.set(P.x + Math.cos(a) * r, o.y0 + k * P.H * 0.5, P.z + Math.sin(a) * r); o.g.rotation.y += dt * 9; o.g.scale.setScalar(o.s0 * (1 - k * 0.6));
+      if (k >= 1) { this.scene.remove(o.g); this.pulled.splice(i, 1); if (o.onDone) o.onDone(o.g.position); }
+    }
+  }
+
+  // ---------- seeding planes
+  spawnPlane() {
+    const P = this.P, a = rnd(0, 6.28), g = makePlane(); g.rotation.order = 'YXZ'; g.position.set(P.x + Math.cos(a) * 400, rnd(50, 62), P.z + Math.sin(a) * 400); this.scene.add(g);
+    const zone = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color: 0x9fd6ff, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); zone.rotation.x = -Math.PI / 2; zone.renderOrder = 6; this.scene.add(zone);
+    this.planes.push({ g, zone, arrow: this.mark('✈'), heading: Math.atan2(P.x - g.position.x, P.z - g.position.z), life: 26, cool: 0, near: false, spraying: false, warned: false });
+    this.toast('CLOUD SEEDER!');
+  }
+  killPlane(pl) { this.scene.remove(pl.g, pl.zone); pl.zone.material.dispose(); this.unmark(pl.arrow); const i = this.planes.indexOf(pl); if (i >= 0) this.planes.splice(i, 1); }
+  spray(pl) { const d = this.drops.find((m) => m.userData.life <= 0); if (!d) return; const sx = Math.random() < 0.5 ? -1.5 : 1.5; pl.g.localToWorld(d.position.set(sx, -0.1, 0)); d.userData.life = 2; d.userData.vy = -rnd(30, 45); d.visible = true; d.scale.setScalar(2.5); }
+  zapPlane(pl) {
+    if (pl.crash) return; this.D.strike(pl.g.position.x, pl.g.position.z, { from: pl.g.position.y + 20 });
+    pl.crash = { vy: 4, roll: (Math.random() < 0.5 ? -1 : 1) * rnd(5, 8), smoke: 0, rz: 0 }; pl.spraying = false; pl.zone.visible = false; this.unmark(pl.arrow); pl.arrow = null;
+    this.pts(250, pl.g.position.x, pl.g.position.y, pl.g.position.z, 'HIT!'); this.toast('PLANE HIT!');
+  }
+  updatePlanes(dt) {
+    const P = this.P, rk = this.rank(); let sprayed = false;
+    if (this.t > 70 && this.seedT > 12) this.seedT = 12;
+    this.seedT -= dt; const maxUp = 1 + (this.t > 55 ? 1 : 0) + this.extra;
+    if (this.seedT <= 0) { this.seedT = rnd(20, 27); if (this.planes.filter((p) => !p.crash).length < maxUp) this.spawnPlane(); }
+    for (let i = this.planes.length - 1; i >= 0; i--) {
+      const pl = this.planes[i], g = pl.g, p = g.position;
+      if (pl.crash) { // zapped: it spins down, trailing smoke, and blows up where it lands
+        const C = pl.crash; C.vy += 55 * dt; p.y -= C.vy * dt; p.x += Math.sin(pl.heading) * 28 * dt; p.z += Math.cos(pl.heading) * 28 * dt; C.rz += C.roll * dt; g.rotation.set(0.6, pl.heading, C.rz); for (const pr of g.userData.props) pr.rotation.z += dt * 40;
+        C.smoke -= dt; if (C.smoke <= 0) { C.smoke = 0.12; this.D.ctx.fire.burst(p.x, p.y, p.z, 4, 3); }
+        if (p.y <= 2) { this.boom(p.x, 2, p.z, 1.6); let n = 0; this.g.city.buildingsNear(p.x, p.z, 18, (k, d, b) => { if (n < 2 && !this.g.city.dead[k] && b.top - b.baseY < 70) { n++; this.D.destroyBuilding(k, 'collapse', { dir: pl.heading }); } }); this.pts(500, p.x, 20, p.z, 'PLANE DOWN'); this.grow(120); this.toast('PLANE DOWN!'); this.killPlane(pl); }
+        continue;
+      }
+      pl.life -= dt; pl.cool -= dt;
+      const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
+      if (d < 110) pl.near = true; else if (pl.near) { pl.near = false; pl.cool = 6; } // a pass: it overshoots, then comes round again
+      if (pl.life > 0 && pl.cool <= 0) { let dr = Math.atan2(dx, dz) - pl.heading; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); pl.heading += clamp(dr, -1, 1) * 0.5 * dt; }
+      p.x += Math.sin(pl.heading) * 50 * dt; p.z += Math.cos(pl.heading) * 50 * dt; g.rotation.set(0, pl.heading, 0); for (const pr of g.userData.props) pr.rotation.z += dt * 40;
+      const zr = 28 + P.reach * 1.1; pl.zone.position.set(p.x, 0.8, p.z); pl.zone.scale.setScalar(zr); pl.zone.visible = pl.life > 0; pl.zone.material.opacity = pl.spraying ? 0.5 + Math.sin(this.t * 12) * 0.15 : 0.22;
+      if (pl.arrow) this.edge(pl.arrow, p.x, p.y, p.z);
+      if (rk >= 3 && pl.life > 0 && d < P.radiusAt(p.y) + 12) { // a big storm swallows a low plane
+        this.pts(500, p.x, p.y, p.z, 'PLANE DOWN'); this.grow(150); this.toast('PLANE DOWN!'); this.D.shake(0.4); const gg = g; this.scene.remove(pl.zone); this.unmark(pl.arrow); this.planes.splice(i, 1); this.pull(gg, (q) => this.boom(q.x, q.y, q.z, 1)); continue;
+      }
+      pl.spraying = pl.life > 0 && pl.cool <= 0 && d < zr;
+      if (pl.spraying) { sprayed = true; if (Math.random() < dt * 16) this.spray(pl); if (!pl.warned) { pl.warned = true; this.be.hits.pop(p.x, p.y, p.z, 'INCOMING!', 'car'); } } else if (d > 150) pl.warned = false;
+      const rv = this.rival; if (rv && !rv.out && pl.life > 0 && Math.hypot(rv.tw.x - p.x, rv.tw.z - p.z) < zr) { rv.cut += 0.22 * dt; if (!pl.spraying && Math.random() < dt * 16) this.spray(pl); } // over the rogue twister: seeded just the same
+      if (pl.life <= 0 && d > 520) this.killPlane(pl);
+    }
+    if (sprayed) this.seeded = 1.5; // the seed sticks: it keeps shrinking the storm a moment after a pass
+    if (this.seeded > 0) this.shrink(this.P.massTarget * 0.025 * dt);
+    this.seeded -= dt;
+    for (const m of this.drops) { if (m.userData.life <= 0) continue; m.userData.life -= dt; m.position.y += m.userData.vy * dt; m.scale.multiplyScalar(1 + dt * 0.8); if (m.userData.life <= 0 || m.position.y < 1) { m.userData.life = 0; m.visible = false; } }
+  }
+
+  // ---------- the storm chaser
+  spawnChaser() {
+    const [x, z] = this.roadPoint(260, 420), g = makeChaser(); g.position.set(x, 0, z); this.scene.add(g);
+    this.chaser = { g, x, z, dx: 1, dz: 0, mode: 'approach', shots: 0, fleeT: 0, flashT: 0, arrow: this.mark('📷') }; this.toast('STORM CHASER!');
+  }
+  removeChaser() { const c = this.chaser; if (!c) return; if (c.g) this.scene.remove(c.g); this.unmark(c.arrow); this.chaser = null; this.chaserT = rnd(32, 46); }
+  zapChaser() {
+    const c = this.chaser, p = c.g.position; this.D.strike(p.x, p.z, { from: 70 }); this.boom(p.x, 2, p.z, 1.3); this.pts(600, p.x, 10, p.z, 'CHASER ZAPPED'); this.grow(80); this.toast('CHASER DOWN!'); this.removeChaser();
+  }
+  updateChaser(dt) {
+    const P = this.P;
+    if (!this.chaser) { this.chaserT -= dt; if (this.chaserT <= 0) this.spawnChaser(); return; }
+    const c = this.chaser, g = c.g, dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz), sp = this.speed(), u = g.userData;
+    if (d < P.reach * 1.1 + 8) { const q = c.g.position; this.pts(800, q.x, 10, q.z, 'CHASER CAUGHT'); this.grow(100); this.toast('CHASER CAUGHT!'); u.fm.opacity = 0; this.pull(g, (p2) => this.boom(p2.x, p2.y, p2.z, 1)); c.g = null; this.removeChaser(); return; }
+    let bar = null;
+    if (c.mode === 'approach') { // drive in along the streets until close enough for a good picture
+      if (d < 40 + P.reach * 3 && d > P.reach * 1.2 + 20) c.mode = 'shoot'; else this.drive(c, P.x, P.z, sp * 0.9, dt);
+    } else if (c.mode === 'shoot') { // parked, snapping away; bolts early if the storm comes right at it
+      this.face(c, P.x, P.z, dt); c.shots += dt; c.flashT -= dt; if (c.flashT <= 0) { c.flashT = rnd(0.35, 0.65); u.fm.opacity = 1; if (Math.random() < 0.5) this.be.hits.pop(c.x, 12, c.z, 'SNAP!', 'car'); }
+      bar = c.shots / 3; if (c.shots >= 3 || d < P.reach * 1.1 + 28) { c.mode = 'flee'; this.toast(c.shots >= 3 ? 'GOT THE SHOT! CATCH IT!' : 'CHASER BOLTING!'); }
+    } else { // race off along the streets, a touch faster than the storm
+      c.fleeT += dt; this.drive(c, c.x + dx * 10, c.z + dz * 10, sp * 1.15, dt);
+      if (c.fleeT > 4 && d > 230 + 40 * P.size) { if (c.shots >= 1.5) { this.extra++; this.toast('IT GOT AWAY! +1 SEEDER', 2800); this.seedT = Math.min(this.seedT, 2); } else this.toast('CHASER LEFT'); this.removeChaser(); return; }
+    }
+    u.fm.opacity = Math.max(0, u.fm.opacity - dt * 6); u.mast.rotation.y += dt * 4;
+    this.edge(c.arrow, c.x, 8, c.z, bar);
+  }
+
+  // ---------- tanks
+  spawnTank(P) {
+    const [x, z] = this.roadPoint(220, 520), g = makeTank(); g.position.set(x, 0, z); this.scene.add(g); this.tanks.push({ g, x, z, dx: 1, dz: 0, cd: rnd(2, 4), arrow: this.mark('▲') });
+  }
+  killTank(t) { this.scene.remove(t.g); this.unmark(t.arrow); const i = this.tanks.indexOf(t); if (i >= 0) this.tanks.splice(i, 1); }
+  zapTank(t) { this.D.strike(t.x, t.z, { from: 70 }); this.boom(t.x, 2, t.z, 1); this.pts(150, t.x, 8, t.z, 'TANK'); this.killTank(t); }
+  updateTanks(dt) {
+    const P = this.P, rk = this.rank();
+    this.tankT -= dt; if (this.tankT <= 0) { this.tankT = 30; if (this.tanks.length < 4) this.spawnTank(P); }
+    for (let i = this.tanks.length - 1; i >= 0; i--) {
+      const t = this.tanks[i], dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz), near = 100 + P.reach * 1.5;
+      if (rk >= 2 && d < P.reach * 1.1 + 8) { this.pts(200, t.x, 8, t.z, 'TANK'); this.grow(60); this.toast('TANK SUCKED UP!'); this.tanks.splice(i, 1); this.unmark(t.arrow); this.pull(t.g, (q) => this.boom(q.x, q.y, q.z, 0.8)); continue; }
+      if (d > near) this.drive(t, P.x, P.z, 14, dt); else if (d < near - 45) this.drive(t, t.x + dx * 10, t.z + dz * 10, 14, dt); else t.g.position.set(t.x, 0, t.z);
+      const tur = t.g.userData.tur; let w = Math.atan2(P.x - t.x, P.z - t.z) - t.g.rotation.y - tur.rotation.y; w = Math.atan2(Math.sin(w), Math.cos(w)); tur.rotation.y += w * Math.min(1, dt * 4);
+      t.cd -= dt; if (d < 150 + P.reach * 2 && t.cd <= 0) { t.cd = rnd(2, 3.5); this.fire(t); }
+      this.edge(t.arrow, t.x, 6, t.z);
+    }
+    for (let i = this.shots.length - 1; i >= 0; i--) { // shells fly at the storm and shrink it a little
+      const s = this.shots[i]; s.life -= dt; s.m.position.addScaledVector(s.vel, dt); s.vel.y -= 14 * dt;
+      if (s.life <= 0) { const q = s.m.position; this.D.ctx.fire.burst(q.x, q.y, q.z, 5, 3); if (Math.hypot(q.x - P.x, q.z - P.z) < P.reach * 2.5) this.shrink(22, q.x, q.z); this.scene.remove(s.m); this.shots.splice(i, 1); }
+    }
+  }
+  fire(t) {
+    const P = this.P, tur = t.g.userData.tur, m = new THREE.Mesh(SP, M.shell), from = new THREE.Vector3(); tur.updateWorldMatrix(true, false); tur.localToWorld(from.set(0, 0, 1.4)); m.scale.setScalar(1.6); m.position.copy(from); this.scene.add(m);
+    const to = new THREE.Vector3(P.x + rnd(-6, 6), rnd(6, P.H * 0.3), P.z + rnd(-6, 6)), T = from.distanceTo(to) / 90, vel = to.clone().sub(from).divideScalar(T); vel.y += 7 * T; // a gentle arc
+    this.shots.push({ m, vel, life: T }); this.D.ctx.fire.burst(from.x, from.y, from.z, 3, 2);
+  }
+
+  // ---------- the rival twister
+  spawnRival() {
+    const P = this.P, B = this.g.city.bounds; let x = P.x, z = P.z;
+    for (let k = 0; k < 30; k++) { const a = rnd(0, 6.28), d = rnd(240, 340), px = P.x + Math.cos(a) * d, pz = P.z + Math.sin(a) * d; if (px > B.x0 + 80 && px < B.x1 - 80 && pz > B.z0 + 80 && pz < B.z1 - 80) { x = px; z = pz; break; } }
+    if (x === P.x) { x = (B.x0 + B.x1) / 2; z = (B.z0 + B.z1) / 2; }
+    const s0 = clamp(P.size * rnd(0.8, 1.15), 0.6, 3), tw = new Twister(this.D, x, z, { size: s0, life: 50, speed: 14 }), rv = { tw, s0, cut: 0, stun: 0, immune: 0, biteT: 0, clash: 0, hold: 0, out: false, dead: false, arrow: this.mark('🌪️'), tag: this.mark('', 'tag') };
+    rv.tag.firstChild.style.fontSize = '12px'; this.rival = rv;
+    this.D.list.push({ type: 'rival', get alive() { return tw.alive && !rv.dead; }, update: (h) => tw.update(h), sync: (dt, t) => tw.sync(dt, t), dispose: () => { if (!rv.freed) { rv.freed = true; tw.dispose(); } }, poi: () => (tw.phase === 'gone' ? null : { x: tw.x, z: tw.z, danger: tw.reach * 2.8, range: 340 }) });
+    this.toast('ROGUE TWISTER!');
+  }
+  endRival() { const rv = this.rival; if (!rv) return; rv.dead = true; this.unmark(rv.arrow); this.unmark(rv.tag); this.rival = null; this.rivalT = rnd(28, 40); }
+  zapRival() {
+    const rv = this.rival, tw = rv.tw; this.D.strike(tw.x, tw.z, { from: tw.H * 0.9 });
+    if (rv.immune > 0) { this.be.hits.pop(tw.x, 50, tw.z, 'NO EFFECT YET', 'car'); return; }
+    rv.immune = 2.4; rv.stun = 1.4; rv.cut += 0.22; this.pts(100, tw.x, 40, tw.z, 'SHRUNK!');
+  }
+  updateRival(dt) {
+    if (!this.rival) { this.rivalT -= dt; if (this.rivalT <= 0) this.spawnRival(); return; }
+    const rv = this.rival, tw = rv.tw, P = this.P, B = this.g.city.bounds;
+    if (!tw.alive) { this.endRival(); return; }
+    if (rv.out) { // drawn into your storm
+      tw.x += (P.x - tw.x) * Math.min(1, dt * 3); tw.z += (P.z - tw.z) * Math.min(1, dt * 3); tw.vort.x = tw.x; tw.vort.z = tw.z; tw.size *= Math.max(0, 1 - dt * 2.5); tw.applySize();
+      if (tw.size < 0.12) { tw.phase = 'gone'; tw.vort.alive = false; this.endRival(); } return;
+    }
+    rv.stun -= dt; rv.immune -= dt; rv.biteT -= dt; rv.clash -= dt; rv.hold = Math.max(0, rv.hold - dt * 0.4);
+    const sz = Math.max(0.4, rv.s0 - rv.cut); if (Math.abs(sz - tw.size) > 0.004) { tw.size += (sz - tw.size) * Math.min(1, dt * 3); tw.applySize(); }
+    const dx = P.x - tw.x, dz = P.z - tw.z, d = Math.hypot(dx, dz) || 1, ratio = tw.size / P.size, big = ratio > 1.1, small = ratio < 0.92, sp = this.speed();
+    const inside = tw.x > B.x0 + 70 && tw.x < B.x1 - 70 && tw.z > B.z0 + 70 && tw.z < B.z1 - 70;
+    tw.speed = rv.stun > 0 ? 0.01 : 14 + tw.size * 2;
+    if (rv.stun <= 0 && inside) { // bigger and close: it hunts you; smaller and close: it runs
+      if (big && d < 320) { tw.heading = Math.atan2(dz, dx); tw.speed = sp * 0.8; } else if (small && d < 260) { tw.heading = Math.atan2(-dz, -dx); tw.speed = sp * 0.72; }
+    }
+    const hit = tw.onGround && P.onGround && d < (P.reach + tw.reach) * 0.7;
+    if (hit) {
+      const mx = (P.x + tw.x) / 2, mz = (P.z + tw.z) / 2;
+      if (small) { // swallowed
+        rv.out = true; this.pts(1500, tw.x, 50, tw.z, 'TWISTER DOWN'); this.grow(250); this.toast('TWISTER DOWN!', 2600); this.D.shake(0.8); this.D.strike(mx, mz, { from: P.H });
+      } else if (rv.stun <= 0 && big) { // it hurts: your size drains, and it shoves you off
+        this.shrink(P.massTarget * 0.03 * dt, P.x, P.z); P.x -= dx / d * 40 * dt; P.z -= dz / d * 40 * dt; rv.hold += dt;
+        if (rv.biteT <= 0) { rv.biteT = 0.45; this.shrink(P.massTarget * 0.012, P.x, P.z); this.D.shake(0.35); if (rv.hold > 1 && !rv.warn) { rv.warn = true; this.toast('IT IS ABSORBING YOU! GET AWAY', 2000); } }
+        if (rv.hold >= 3) { rv.hold = 0; rv.warn = false; this.shrink(P.massTarget * 0.06); P.x -= dx / d * 70; P.z -= dz / d * 70; this.D.strike(mx, mz, { from: P.H }); this.toast('THROWN BACK!'); }
+      } else if (rv.stun <= 0 && rv.clash <= 0) { // an even match: both thrown back
+        rv.clash = 0.9; P.x -= dx / d * 40; P.z -= dz / d * 40; tw.x += dx / d * 40; tw.z += dz / d * 40; this.shrink(P.massTarget * 0.008); rv.cut += 0.05; this.D.shake(0.5); this.toast('EVEN MATCH! STRIKE IT', 1600);
+      }
+    } else rv.warn = false;
+    this.edge(rv.arrow, tw.x, 30, tw.z);
+    const s = this.scr(tw.x, tw.H * 0.8, tw.z), tg = rv.tag; tg.firstChild.textContent = small ? 'SMALLER: EAT IT' : big ? 'BIGGER: KEEP AWAY' : 'EVEN: STRIKE IT'; tg.style.color = small ? '#7dff3a' : big ? '#ff5a5a' : '#ffd24a';
+    tg.children[1].style.display = 'none'; tg.children[2].style.display = 'none'; tg.style.display = s.on ? 'block' : 'none'; if (s.on) tg.style.transform = 'translate(' + s.x + 'px,' + s.y + 'px) translate(-50%,-100%)';
+  }
+
+  // ---------- the loop, and taps
+  update(dt) {
+    if (!dt || !this.P || !this.P.alive) return;
+    this.t += dt; this.zapCd -= dt; this.popT -= dt;
+    this.updatePlanes(dt); this.updateChaser(dt); this.updateTanks(dt); this.updateRival(dt); this.updatePulled(dt);
+  }
+  // a tap on an enemy zaps it instead of moving the storm. Returns true if it hit one
+  tap(cx, cy) {
+    if (!this.P) return false;
+    const near = (x, y, z, r) => { const s = this.scr(x, y, z); return s.ok && Math.hypot(s.x - cx, s.y - cy) < r; };
+    let what = null;
+    for (const pl of this.planes) if (!pl.crash && pl.life > 0 && near(pl.g.position.x, pl.g.position.y, pl.g.position.z, 64)) { what = () => this.zapPlane(pl); break; }
+    const c = this.chaser; if (!what && c && c.g && near(c.x, 4, c.z, 58)) what = () => this.zapChaser();
+    if (!what) for (const t of this.tanks) if (near(t.x, 4, t.z, 54)) { what = () => this.zapTank(t); break; }
+    const rv = this.rival; if (!what && rv && !rv.out && (near(rv.tw.x, rv.tw.H * 0.25, rv.tw.z, 60) || near(rv.tw.x, rv.tw.H * 0.6, rv.tw.z, 70))) what = () => { const eat = rv.tw.size / this.P.size < 0.92; this.zapRival(); if (eat && this.ctl) { this.ctl.goal = [rv.tw.x, rv.tw.z]; this.ctl.k = 1; } }; // a twister small enough to swallow: strike it, then chase it
+    if (!what) return false;
+    if (this.zapCd <= 0) { this.zapCd = 0.45; what(); }
+    return true;
+  }
+  dispose() {
+    for (const pl of this.planes.slice()) this.killPlane(pl);
+    if (this.chaser) { this.removeChaser(); }
+    for (const t of this.tanks.slice()) this.killTank(t);
+    for (const o of this.pulled) this.scene.remove(o.g); this.pulled.length = 0;
+    for (const s of this.shots) this.scene.remove(s.m); this.shots.length = 0;
+    for (const m of this.drops) this.scene.remove(m); this.drops.length = 0;
+    if (this.rival) this.endRival();
+    for (const e of this.els.slice()) this.unmark(e);
+  }
+}
