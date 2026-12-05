@@ -5,6 +5,7 @@
 // pulled in, spun up the funnel and flung out.
 import * as THREE from 'three';
 import { Brace } from './brace.js';
+import { Shred } from './shred.js';
 
 const NOISE = /* glsl */`
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -139,6 +140,7 @@ export class Twister {
       this.junkP.push({ a: Math.random() * 6.28, y: Math.random(), sz: plank ? [1.6 + Math.random() * 1.6, 0.18, 0.4] : [0.4 + Math.random() * 0.8, 0.4 + Math.random() * 0.8, 0.4 + Math.random() * 0.7], spin: [Math.random() * 6, Math.random() * 6, Math.random() * 6], jit: Math.random() });
       this.junk.setColorAt(i, new THREE.Color(pal[i % pal.length]));
     }
+    this.shred = new Shred(scene, this);
     this.vortIndex = D.debris.vortices.length;
     this.vort = { x, z, H: 100, scale: 1, spin: 1, alive: true, radiusAt: (y) => this.radiusAt(y) };
     D.debris.vortices.push(this.vort);
@@ -147,7 +149,7 @@ export class Twister {
   }
 
   get reach() { return 8 + 6 * this.size; }
-  get maxH() { return 10 + (this.size - 1) * 22; } // an EF5+ monster (size above 3) tears down towers
+  get maxH() { return 8 + (this.size - 0.5) * 18.6; } // (Tornado Time 2: a small one takes only the low buildings) // an EF5+ monster (size above 3) tears down towers
   applySize() {
     this.H = 110 + 18 * this.size; this.r0 = this.reach * 0.4; this.r1 = 20 + 10 * this.size;
     this.vort.H = this.H; this.vort.scale = 0.8 + this.size * 0.25;
@@ -163,7 +165,7 @@ export class Twister {
     if (!this.player) return;
     this.mass = (this.mass || 0) + m;
     const target = this.massTarget || 12000;
-    this.size = Math.min(3, 1 + 2 * Math.min(1, this.mass / target));
+    this.size = Math.min(3, (this.size0 ?? 1) + (3 - (this.size0 ?? 1)) * Math.min(1, this.mass / target)); // Tornado Time 2: from its starting size up to 3
     this.applySize();
   }
 
@@ -197,6 +199,7 @@ export class Twister {
     this.boltT -= h;
     if (this.boltT <= 0 && this.fade > 0.6) { this.boltT = 1.5 + Math.random() * 4; const a = Math.random() * 6.28, d = this.reach + 10 + Math.random() * 50; D.strike(this.x + Math.cos(a) * d, this.z + Math.sin(a) * d, { from: this.H * 0.95, mild: true }); }
     this.updateOrbits(h);
+    this.shred.update(h, (bb) => { const kb = city.buildings.indexOf(bb); if (kb >= 0) city.addRubble(kb, 0.7); });
     if (!this.onGround) return;
     const R = this.reach, x = this.x, z = this.z;
     // ground track
@@ -227,7 +230,7 @@ export class Twister {
     if (++this.stepN % 3 === 0) {
       city.buildingsNear(x, z, R * 0.85, (kb, d, b) => {
         const hgt = b.top - b.baseY;
-        if (hgt <= this.maxH) { if (D.destroyBuilding(kb, 'tear', { vort: this.vortIndex })) { for (const j of people.lifted) this.addOrbit(j); people.lifted.length = 0; this.eat('buildings', 40 + hgt * 6); } }
+        if (hgt <= this.maxH) { const shell = city.extractBuilding(kb); if (D.destroyBuilding(kb, 'tear', { vanish: true })) { this.shred.add(shell, b); for (const j of people.lifted) this.addOrbit(j); people.lifted.length = 0; this.eat('buildings', 40 + hgt * 6); } }
         else if (!this.damaged.has(kb)) {
           this.damaged.add(kb); city.char(kb, 0.86);
           const wc = b.wallCol, hex = new THREE.Color(wc[0], wc[1], wc[2]).getHex();
@@ -330,7 +333,7 @@ export class Twister {
   dispose() {
     const scene = this.D.ctx.scene;
     for (const o of [this.inner, this.outer, this.cloud, this.dust, this.junk]) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
-    this.vort.alive = false;
+    this.vort.alive = false; this.shred.dispose();
     const p = this.D.ctx.people;
     for (const o of this.orbit) if (p.st[o.j] === 19) p.fling(o.j, (Math.random() - 0.5) * 20, 6, (Math.random() - 0.5) * 20);
     for (const o of this.carOrbit) if (o.car.mode === 4) this.D.ctx.traffic.fling(o.car, (Math.random() - 0.5) * 16, 5, (Math.random() - 0.5) * 16);

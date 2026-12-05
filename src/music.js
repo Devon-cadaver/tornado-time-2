@@ -11,6 +11,7 @@
 // and with the cinematic music on (the start) the fights have action music in place of them.
 import { sideButton } from './ui.js';
 import { openStation } from './radiobox.js';
+const PHONE = matchMedia('(pointer: coarse)').matches; // Tornado Time 2: no echo on the music on a phone (it starved the sound and the songs wobbled)
 const BASE = import.meta.env.BASE_URL || './';
 const TRACKS = { calm: 'music/calm.mp3', storm: 'music/storm.mp3', rebuild: 'music/rebuild.mp3', theme: 'music/theme.mp3', theme2: 'music/theme2.mp3', 'tornado-alley': 'music/tornado-alley.mp3', 'twister-vs-army': 'music/twister-vs-army.mp3', 'clean-slate': 'music/clean-slate.mp3', 'feeding-ground': 'music/feeding-ground.mp3', 'stomp-the-block': 'music/stomp-the-block.mp3', 'saving-you-the-trouble': 'music/saving-you-the-trouble.mp3', 'tatsumaki-justice': 'music/tatsumaki-justice.mp3', 'my-little-disaster': 'music/my-little-disaster.mp3', 'my-little-disaster-2': 'music/my-little-disaster-2.mp3', 'napalm-requiem': 'music/napalm-requiem.mp3', 'beam-beam-baby': 'music/beam-beam-baby.mp3', 'little-green-man-at-the-rodeo': 'music/little-green-man-at-the-rodeo.mp3' }; // Tornado Time's radio songs joined the station (Tornado Time 2)
 const THEMES = ['theme', 'theme2'];
@@ -137,7 +138,7 @@ export class Music {
   space(on) {
     if (!this.lp) return;
     const t = this.ctx.currentTime;
-    if (on && !this.verbOn) { this.lp.connect(this.verb); this.verbOn = true; }
+    if (on && !this.verbOn && !PHONE) { this.lp.connect(this.verb); this.verbOn = true; }
     this.spaceOn = on; this.applySpace(0.5);
     clearTimeout(this.verbT); if (!on && this.verbOn) this.verbT = setTimeout(() => { if (!this.menuOn && this.verbOn) { this.lp.disconnect(this.verb); this.verbOn = false; } }, 5000);
   }
@@ -197,7 +198,7 @@ export class Music {
     const p = this.players[this.cur]; if (!this.ctx || !p || p.el.paused || !this.level || !this.lp) return false;
     const t = this.ctx.currentTime, dry = this.dryG.gain, wet = this.wetG.gain;
     this.bustP = p; this.bustPos = p.el.currentTime;
-    if (!this.verbOn) { this.lp.connect(this.verb); this.verbOn = true; }
+    if (!this.verbOn && !PHONE) { this.lp.connect(this.verb); this.verbOn = true; }
     dry.cancelScheduledValues(t); dry.setValueAtTime(dry.value, t); dry.linearRampToValueAtTime(0, t + 0.03);
     wet.cancelScheduledValues(t); wet.setValueAtTime(wet.value, t); wet.linearRampToValueAtTime(1.7, t + 0.04); wet.setTargetAtTime(0, t + 0.45, 0.32);
     setTimeout(() => p.el.pause(), 60); // a moment more into the echo, then the song stops

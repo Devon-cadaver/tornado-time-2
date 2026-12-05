@@ -24,7 +24,7 @@ const RUN = 90; // arcade length: short runs, one tap to go again (was 180)
 // ranks against the town's goal (30 a building), so a hamlet and the city rank alike (playtests: fixed scores made the small towns all S and Metro all C)
 const RANKS = [[0, 'F'], [0.25, 'D'], [0.6, 'C'], [1, 'B'], [1.6, 'A'], [2.5, 'S']];
 export const BE = {
-  tornado: { name: 'Tornado', k: 0.9, hint: 'Drag to steer the tornado. It grows as it feeds' },
+  tornado: { name: 'Tornado', k: 0.9, hint: 'Put a finger down and push to steer. Feed it to grow from EF0 to EF5' },
   sinkhole: { name: 'Sinkhole', k: 0.6, hint: 'Hold to size a sinkhole (up to ten blocks wide), let go and the ground gives way' },
   zombies: { name: 'Zombie outbreak', k: 7, zom: true, hint: 'Tap to bite someone. Hold and drag and the horde follows your finger' },
   riot: { name: 'Riot', k: 15.5, hint: 'Drag to lead the mob. It smashes and burns wherever you take it, and grows' },
@@ -51,13 +51,14 @@ export const BE = {
 const wrap = (o) => ({ type: 'player', get alive() { return o.alive !== false; }, update: (h) => o.update(h), sync: (dt, t) => o.sync && o.sync(dt, t), dispose: () => o.dispose && o.dispose(), poi: (x, z) => o.poi && o.poi(x, z) });
 
 class TornadoCtl {
-  constructor(be, x, z) { this.tw = new Twister(be.D, x, z, { player: true, size: 1, speed: 10 }); be.D.list.push(wrap(this)); }
+  constructor(be, x, z) { this.tw = new Twister(be.D, x, z, { player: true, size: 0.5, speed: 10 }); this.tw.size0 = 0.5; this.tw.massTarget = 2500; be.D.list.push(wrap(this)); } // Tornado Time 2: starts small (EF0) and grows to EF5 as it feeds
   get alive() { return this.tw.alive; }
-  down(x, z) { this.tw.steer(x, z); } move(x, z) { this.tw.steer(x, z); } up() {}
-  update(h) { this.tw.update(h); } sync(dt, t) { this.tw.sync(dt, t); } dispose() { this.tw.dispose(); }
+  // Tornado Time 2: a joystick, as in Tornado Time. Where the finger lands is the stick's middle; the way it is pushed is the way the storm goes, and it keeps going that way when let go
+  down(x, z) { this.ax = x; this.az = z; } move(x, z) { const dx = x - this.ax, dz = z - this.az, d = Math.hypot(dx, dz); if (d > 1.5) { this.dx = dx / d; this.dz = dz / d; } } up() {}
+  update(h) { if (this.dx !== undefined) this.tw.steer(this.tw.x + this.dx * 80, this.tw.z + this.dz * 80); this.tw.update(h); } sync(dt, t) { this.tw.sync(dt, t); } dispose() { this.tw.dispose(); }
   poi() { return { x: this.tw.x, z: this.tw.z, danger: this.tw.reach * 2.8, range: 340 }; }
   follow() { return [this.tw.x + this.tw.vx * 1.5, this.tw.z + this.tw.vz * 1.5]; }
-  label() { return 'EF' + Math.max(1, Math.min(5, Math.floor(this.tw.size * 2 - 0.999))); }
+  label() { return 'EF' + Math.max(0, Math.min(5, Math.floor((this.tw.size - 0.5) / 2.5 * 5.99))); }
   finish() { this.tw.player = false; this.tw.life = 0; }
 }
 
@@ -336,7 +337,7 @@ export class BeTheDisaster {
     else if (k === 'kaiju') { this.ctl = new KaijuCtl(this, cx, cz); g.lookAt(cx, cz, 480); }
     else if (k === 'villains') { this.ctl = new VillainsCtl(this, cx, cz); g.lookAt(cx, cz, 380); }
     this.base = this.measure();
-    g.toast('Be The Disaster: ' + BE[k].name + '. ' + BE[k].hint, 6000);
+    g.toast(BE[k].hint, 6000);
     this.hits.say('Go!');
   }
 

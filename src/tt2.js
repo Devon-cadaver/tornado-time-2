@@ -25,6 +25,7 @@ const CSS = `
 let el = null;
 export function showStart(game) {
   if (!el) {
+    stickPicture();
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     el = document.createElement('div'); el.id = 'tt2'; document.body.appendChild(el);
     for (const ev of ['pointerdown', 'pointerup', 'click', 'touchstart', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
@@ -36,7 +37,18 @@ export function showStart(game) {
     PATH.map((k, i) => '<button type="button" data-k="' + k + '"' + (k === here ? ' class="on"' : '') + (i > reach ? ' disabled' : '') + '><b>' + (i > reach ? '\u{1F512}' : i + 1) + '</b>' + PLACES[k].name + '</button>').join('') +
     '</div><button type="button" class="radio">\u{1F4FB} RADIO STATION</button>';
   el.hidden = false; game.controls.enabled = false;
-  el.querySelector('.play').onclick = () => { el.hidden = true; game.controls.enabled = true; game.startMode('be', 'tornado'); };
+  el.querySelector('.play').onclick = () => { el.hidden = true; game.controls.enabled = true; document.body.classList.add('tt2Play'); game.startMode('be', 'tornado'); };
   el.querySelector('.radio').onclick = () => { if (game.audio) openStation(game.audio.music); };
   for (const b of el.querySelectorAll('.lv button')) b.onclick = () => { const k = b.dataset.k; if (k === here) el.querySelector('.play').onclick(); else travel(k, 'be', { kind: 'tornado' }); };
+}
+// the joystick's picture: a ring where the finger lands and a knob that follows it (the steering itself is in be.js TornadoCtl)
+export function stickPicture() {
+  const st = document.createElement('style'); st.textContent = '#tt2Stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:#ffffff1a;border:2px solid #ffffff55;pointer-events:none;z-index:6;display:none}#tt2Stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#c9a6ffcc}';
+  document.head.appendChild(st);
+  const s = document.createElement('div'); s.id = 'tt2Stick'; s.innerHTML = '<i></i>'; document.body.appendChild(s); const k = s.firstChild;
+  let id = null, x0 = 0, y0 = 0;
+  addEventListener('pointerdown', (e) => { if (id !== null || e.target.tagName !== 'CANVAS' || !document.body.classList.contains('tt2Play')) return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; s.style.left = x0 + 'px'; s.style.top = y0 + 'px'; k.style.transform = ''; s.style.display = 'block'; });
+  addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; let dx = e.clientX - x0, dy = e.clientY - y0; const d = Math.hypot(dx, dy); if (d > 36) { dx *= 36 / d; dy *= 36 / d; } k.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; });
+  const up = (e) => { if (e.pointerId !== id) return; id = null; s.style.display = 'none'; };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
