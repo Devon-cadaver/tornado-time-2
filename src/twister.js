@@ -122,7 +122,7 @@ export class Twister {
       });
       const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); return m;
     };
-    this.inner = funnel(0.62, '#302e2d', '#6e685f', 2.2, 1);
+    this.inner = funnel(0.85, '#302e2d', '#6e685f', 2.2, 1);
     this.outer = funnel(0.22, '#6a655e', '#a89e8c', 1.4, 1.3);
     this.outer.material.uniforms.uBand.value = 0.7;
     this.cloud = puffs(170, (a, o) => { a[o] = Math.sqrt(Math.random()); a[o + 1] = Math.random() * 6.28; a[o + 2] = (Math.random() - 0.3) * 10; a[o + 3] = 26 + Math.random() * 30; }, '#2e3138', '#6a6c72', 0.42); // (Tornado Time 2: thinner, so the town shows through)
@@ -148,10 +148,11 @@ export class Twister {
     this.applySize();
   }
 
-  get reach() { return 8 + 6 * this.size; }
+  get reach() { return this.player ? 4 + 8 * this.size : 8 + 6 * this.size; } // (Tornado Time 2: the player's storm is small at first and grows into it)
   get maxH() { return 8 + (this.size - 0.5) * 18.6; } // (Tornado Time 2: a small one takes only the low buildings) // an EF5+ monster (size above 3) tears down towers
   applySize() {
-    this.H = 110 + 18 * this.size; this.r0 = this.reach * 0.4; this.r1 = 20 + 10 * this.size;
+    if (this.player) { this.H = 35 + 45 * this.size; this.r0 = this.reach * 0.4; this.r1 = 5 + 11 * this.size; } // Tornado Time 2: the whole storm scales with its size, as in Tornado Time
+    else { this.H = 110 + 18 * this.size; this.r0 = this.reach * 0.4; this.r1 = 20 + 10 * this.size; }
     this.vort.H = this.H; this.vort.scale = 0.8 + this.size * 0.25;
   }
   radiusAt(y) { const k = Math.max(0, Math.min(1, y / this.H)); return (this.r0 + Math.pow(k, 2.2) * this.r1); }
@@ -191,7 +192,7 @@ export class Twister {
       if (this.z < B.z0 + m) this.heading = Math.PI / 2; else if (this.z > B.z1 - m) this.heading = -Math.PI / 2;
       tvx = Math.cos(this.heading) * this.speed; tvz = Math.sin(this.heading) * this.speed;
     }
-    const k = Math.min(1, h * 1.5); this.vx += (tvx - this.vx) * k; this.vz += (tvz - this.vz) * k;
+    const k = Math.min(1, h * (this.player ? 9 : 1.5)); this.vx += (tvx - this.vx) * k; // (the player's storm answers the stick at once) this.vz += (tvz - this.vz) * k;
     this.x = Math.min(B.x1, Math.max(B.x0, this.x + this.vx * h)); this.z = Math.min(B.z1, Math.max(B.z0, this.z + this.vz * h));
     this.lean.x += (this.vx * 0.12 - this.lean.x) * Math.min(1, h); this.lean.y += (this.vz * 0.12 - this.lean.y) * Math.min(1, h);
     this.vort.x = this.x; this.vort.z = this.z; this.vort.lx = this.lean.x * this.H * 0.22; this.vort.lz = this.lean.y * this.H * 0.22;
@@ -309,9 +310,9 @@ export class Twister {
     const h = renderer.getDrawingBufferSize(this._s2 || (this._s2 = new THREE.Vector2())).y;
     const scale = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     const cu = this.cloud.material.uniforms;
-    cu.uCenter.value.set(this.x + this.lean.x * this.H * 0.22, 0, this.z + this.lean.y * this.H * 0.22); cu.uTime.value = realT; cu.uR.value = this.r1 * 2.4 + 20; cu.uR0.value = this.r1 * 0.3;
+    cu.uCenter.value.set(this.x + this.lean.x * this.H * 0.22, 0, this.z + this.lean.y * this.H * 0.22); cu.uTime.value = realT; cu.uR.value = this.player ? this.r1 * 1.3 + 4 : this.r1 * 2.4 + 20; cu.uR0.value = this.r1 * 0.3;
     cu.uLight.value = this.D.lightK; this.dust.material.uniforms.uLight.value = this.D.lightK;
-    cu.uH.value = this.H * 0.97; cu.uScale.value = scale; cu.uFade.value = this.fade; cu.uSpin.value = 0.35;
+    cu.uH.value = this.H * 0.97; cu.uScale.value = this.player ? scale * (0.3 + 0.2 * this.size) : scale; cu.uFade.value = this.fade; cu.uSpin.value = 0.35;
     const du = this.dust.material.uniforms;
     du.uCenter.value.set(this.x, 0, this.z); du.uTime.value = realT; du.uR.value = this.reach * 1.6; du.uR0.value = this.r0 * 0.8;
     du.uH.value = 10 + this.size * 6; du.uScale.value = scale; du.uFade.value = this.fade * Math.max(0, (this.descend - 0.6) / 0.4) * (1 - this.rope * 0.7); du.uSpin.value = 2.6;

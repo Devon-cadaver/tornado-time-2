@@ -53,21 +53,24 @@ export const BE = {
 const wrap = (o) => ({ type: 'player', get alive() { return o.alive !== false; }, update: (h) => o.update(h), sync: (dt, t) => o.sync && o.sync(dt, t), dispose: () => o.dispose && o.dispose(), poi: (x, z) => o.poi && o.poi(x, z) });
 
 class TornadoCtl {
-  constructor(be, x, z) { this.be = be; this.tw = new Twister(be.D, x, z, { player: true, size: 0.5, speed: 15 }); this.tw.size0 = 0.5; this.tw.massTarget = 2500; applySkin(this.tw); be.D.list.push(wrap(this)); } // Tornado Time 2: starts small (EF0) and grows to EF5 as it feeds
+  constructor(be, x, z) { this.be = be; this.tw = new Twister(be.D, x, z, { player: true, size: 0.5, speed: 24 }); this.tw.size0 = 0.5; this.tw.massTarget = 2500; applySkin(this.tw); be.D.list.push(wrap(this)); } // Tornado Time 2: starts small (EF0) and grows to EF5 as it feeds
   get alive() { return this.tw.alive; }
   // Tornado Time 2: a joystick, as in Tornado Time. Where the finger lands is the stick's middle; the way it is pushed is the way the storm goes, and it keeps going that way when let go
   // a tap (no push) sends the storm to that spot, as in Tornado Time; pushing the stick takes over again
-  down(x, z) { this.tapAt = [x, z]; this.tapT = performance.now(); this.pushed = false; } move() {} up() { if (this.tapAt && !this.pushed && performance.now() - this.tapT < 350) { this.goal = this.tapAt; this.k = 1; } this.tapAt = null; }
+  down(x, z) { this.tapAt = [x, z]; this.tapT = performance.now(); this.pushed = false; } move() {} up() { if (this.tapAt && !this.pushed && performance.now() - this.tapT < 350) { this.goal = this.tapAt; this.k = 1; const D = this.be.D; D.strike(this.tapAt[0], this.tapAt[1], { from: this.tw.H * 0.95 }); } this.tapAt = null; } // and a bolt of lightning where you tapped, as in Tornado Time
   update(h) {
     const S = STICK, c = this.be.g.camera, tg = this.be.g.controls.target; // the stick is read on the screen (tt2.js): up the screen is away from the camera, however it is turned
     if (S.on && S.m > 0.12) { this.pushed = true; this.goal = null; let fx = tg.x - c.position.x, fz = tg.z - c.position.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const wx = -fz * S.x - fx * S.y, wz = fx * S.x - fz * S.y, wl = Math.hypot(wx, wz) || 1; this.dx = wx / wl; this.dz = wz / wl; this.k = 0.45 + 0.75 * S.m; }
     else if (!this.goal && this.dx !== undefined) this.k = Math.max(0.35, (this.k || 1) - h * 1.5); // let go: it carries on that way, easing to a drift
     else if (this.goal) { const gx = this.goal[0] - this.tw.x, gz = this.goal[1] - this.tw.z, gl = Math.hypot(gx, gz); if (gl < 4) { this.goal = null; this.k = 0.35; } else { this.dx = gx / gl; this.dz = gz / gl; this.k = 1; } }
-    if (this.dx !== undefined) { this.tw.steerK = this.k; this.tw.steer(this.tw.x + this.dx * 80, this.tw.z + this.dz * 80); }
+    // a new EF level: a banner, a speed boost for 3 s and the camera pulls back to fit the bigger storm (as in Tornado Time)
+    { const r = Math.max(0, Math.min(5, Math.floor((this.tw.size - 0.5) / 2.5 * 5.99))); if (r > (this.rank || 0)) { this.rank = r; this.boostT = 3; this.be.g.toast('EF' + r + '! SPEED BOOST', 1800); this.be.D.shake(0.5); } this.boostT = Math.max(0, (this.boostT || 0) - h);
+      const want = 170 + 80 * this.tw.size; if (Math.abs(want - (this.zoomAt || 0)) > 18) { this.zoomAt = want; this.be.g.zoomTo = want; } }
+    if (this.dx !== undefined) { this.tw.steerK = this.k * (this.boostT > 0 ? 1.6 : 1); this.tw.steer(this.tw.x + this.dx * 80, this.tw.z + this.dz * 80); }
     this.tw.update(h);
   } sync(dt, t) { this.tw.sync(dt, t); } dispose() { this.tw.dispose(); }
   poi() { return { x: this.tw.x, z: this.tw.z, danger: this.tw.reach * 2.8, range: 340 }; }
-  follow() { return [this.tw.x + this.tw.vx * 1.5, this.tw.z + this.tw.vz * 1.5]; }
+  follow() { return [this.tw.x, this.tw.z]; } // (Tornado Time 2: the camera sits right on the storm, no lead)
   label() { return 'EF' + Math.max(0, Math.min(5, Math.floor((this.tw.size - 0.5) / 2.5 * 5.99))); }
   finish() { this.tw.player = false; this.tw.life = 0; }
 }
@@ -325,7 +328,7 @@ export class BeTheDisaster {
     // a few outbreaks already under way, for some extra chaos
     for (let k = 0; k < 3; k++) { const w = p.snapWalkable(B.x0 + 80 + Math.random() * (B.x1 - B.x0 - 160), B.z0 + 80 + Math.random() * (B.z1 - B.z0 - 160), 20); if (w) p.infectAt(w[0], w[1], 5); }
     const k = this.kind;
-    if (k === 'tornado') { this.ctl = new TornadoCtl(this, B.x0 + 90, cz); g.lookAt(B.x0 + 150, cz, 400); }
+    if (k === 'tornado') { this.ctl = new TornadoCtl(this, B.x0 + 90, cz); g.lookAt(B.x0 + 90, cz, 210); g.controls.maxPolarAngle = 0.62; g.controls.minPolarAngle = 0.5; } // (Tornado Time 2: looking down steeply, as in Tornado Time, so the buildings do not hide the storm)
     else if (k === 'saucer') { this.ctl = new SaucerCtl(this, cx, cz); g.lookAt(cx, cz, 380); }
     else if (k === 'sinkhole') { this.ctl = new SinkholeCtl(this); g.lookAt(cx, cz, 420); }
     else if (k === 'quake') { this.ctl = new QuakeCtl(this); g.lookAt(cx, cz, 450); }
@@ -399,7 +402,7 @@ export class BeTheDisaster {
     this.t += sdt;
     const f = this.ctl && this.ctl.follow && this.ctl.follow();
     if (f) { // the camera rides along with a moving disaster
-      const tg = g.controls.target, k = 1 - Math.exp(-dt * 2.2), dx = (f[0] - tg.x) * k, dz = (f[1] - tg.z) * k;
+      const tg = g.controls.target, k = 1 - Math.exp(-dt * (this.kind === 'tornado' ? 7 : 2.2)), dx = (f[0] - tg.x) * k, dz = (f[1] - tg.z) * k;
       tg.x += dx; tg.z += dz; g.camera.position.x += dx; g.camera.position.z += dz;
     }
     const hd = this.ctl && this.ctl.heading && this.ctl.heading(); // a side to watch from (the dust storm: ahead of the wall, facing it): the camera swings round to it
