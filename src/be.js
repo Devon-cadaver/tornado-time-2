@@ -56,11 +56,13 @@ class TornadoCtl {
   constructor(be, x, z) { this.be = be; this.tw = new Twister(be.D, x, z, { player: true, size: 0.5, speed: 15 }); this.tw.size0 = 0.5; this.tw.massTarget = 2500; applySkin(this.tw); be.D.list.push(wrap(this)); } // Tornado Time 2: starts small (EF0) and grows to EF5 as it feeds
   get alive() { return this.tw.alive; }
   // Tornado Time 2: a joystick, as in Tornado Time. Where the finger lands is the stick's middle; the way it is pushed is the way the storm goes, and it keeps going that way when let go
-  down() {} move() {} up() {}
+  // a tap (no push) sends the storm to that spot, as in Tornado Time; pushing the stick takes over again
+  down(x, z) { this.tapAt = [x, z]; this.tapT = performance.now(); this.pushed = false; } move() {} up() { if (this.tapAt && !this.pushed && performance.now() - this.tapT < 350) { this.goal = this.tapAt; this.k = 1; } this.tapAt = null; }
   update(h) {
     const S = STICK, c = this.be.g.camera, tg = this.be.g.controls.target; // the stick is read on the screen (tt2.js): up the screen is away from the camera, however it is turned
-    if (S.on && S.m > 0.12) { let fx = tg.x - c.position.x, fz = tg.z - c.position.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const wx = -fz * S.x - fx * S.y, wz = fx * S.x - fz * S.y, wl = Math.hypot(wx, wz) || 1; this.dx = wx / wl; this.dz = wz / wl; this.k = 0.45 + 0.75 * S.m; }
-    else if (this.dx !== undefined) this.k = Math.max(0.35, (this.k || 1) - h * 1.5); // let go: it carries on that way, easing to a drift
+    if (S.on && S.m > 0.12) { this.pushed = true; this.goal = null; let fx = tg.x - c.position.x, fz = tg.z - c.position.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const wx = -fz * S.x - fx * S.y, wz = fx * S.x - fz * S.y, wl = Math.hypot(wx, wz) || 1; this.dx = wx / wl; this.dz = wz / wl; this.k = 0.45 + 0.75 * S.m; }
+    else if (!this.goal && this.dx !== undefined) this.k = Math.max(0.35, (this.k || 1) - h * 1.5); // let go: it carries on that way, easing to a drift
+    else if (this.goal) { const gx = this.goal[0] - this.tw.x, gz = this.goal[1] - this.tw.z, gl = Math.hypot(gx, gz); if (gl < 4) { this.goal = null; this.k = 0.35; } else { this.dx = gx / gl; this.dz = gz / gl; this.k = 1; } }
     if (this.dx !== undefined) { this.tw.steerK = this.k; this.tw.steer(this.tw.x + this.dx * 80, this.tw.z + this.dz * 80); }
     this.tw.update(h);
   } sync(dt, t) { this.tw.sync(dt, t); } dispose() { this.tw.dispose(); }
