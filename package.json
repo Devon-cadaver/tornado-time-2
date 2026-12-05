@@ -1,0 +1,18 @@
+{
+  "name": "tornado-time-2",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tornado Time 2 (Three.js + Vite)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
