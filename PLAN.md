@@ -30,3 +30,7 @@ Biggest unknown: Tornado Time's town is built differently, so how buildings are 
 - Be economical with usage. Run test passes on cheaper-model subagents and verify what they report.
 - Keep a rollback tag before each change; test before claiming something works.
 - Steps 1 and 2 first, then stop for Sean to try it before the big port.
+
+## Status when paused (2026-12-05)
+Built on My Tiny Disaster's "Be The Disaster" tornado mode: start screen with town levels and storm skins (src/tt2.js, tt2skins.js), Tornado Time radio look (radiobox.js), HUD restyle (tt2hud.js), joystick and tap-to-move with a bolt (be.js TornadoCtl), shredding buildings (shred.js), enemies (tt2foes.js). Live at devon-cadaver.github.io/tornado-time-2, tags step2 to step3e.
+Sean's verdict: it still feels too off (movement, camera, scale, arcade feel). Next time, consider building Tornado Time 2.0 from scratch: Tornado Time's own game loop, tornado (TORNADO-DESIGN.md), controls and camera, using only My Tiny Disaster's town, people and cars as the world, rather than reskinning its tornado mode.
