@@ -4,6 +4,8 @@
 // city, open sinkholes, or call down meteors. Everything destroyed scores.
 import * as THREE from 'three';
 import { Twister } from './twister.js';
+import { applySkin } from './tt2skins.js';
+import { STICK } from './tt2.js';
 import { Splash } from './water.js';
 import { LavaField } from './volcano.js';
 import { Hole, swallow } from './impact.js';
@@ -51,11 +53,17 @@ export const BE = {
 const wrap = (o) => ({ type: 'player', get alive() { return o.alive !== false; }, update: (h) => o.update(h), sync: (dt, t) => o.sync && o.sync(dt, t), dispose: () => o.dispose && o.dispose(), poi: (x, z) => o.poi && o.poi(x, z) });
 
 class TornadoCtl {
-  constructor(be, x, z) { this.tw = new Twister(be.D, x, z, { player: true, size: 0.5, speed: 10 }); this.tw.size0 = 0.5; this.tw.massTarget = 2500; be.D.list.push(wrap(this)); } // Tornado Time 2: starts small (EF0) and grows to EF5 as it feeds
+  constructor(be, x, z) { this.be = be; this.tw = new Twister(be.D, x, z, { player: true, size: 0.5, speed: 15 }); this.tw.size0 = 0.5; this.tw.massTarget = 2500; applySkin(this.tw); be.D.list.push(wrap(this)); } // Tornado Time 2: starts small (EF0) and grows to EF5 as it feeds
   get alive() { return this.tw.alive; }
   // Tornado Time 2: a joystick, as in Tornado Time. Where the finger lands is the stick's middle; the way it is pushed is the way the storm goes, and it keeps going that way when let go
-  down(x, z) { this.ax = x; this.az = z; } move(x, z) { const dx = x - this.ax, dz = z - this.az, d = Math.hypot(dx, dz); if (d > 1.5) { this.dx = dx / d; this.dz = dz / d; } } up() {}
-  update(h) { if (this.dx !== undefined) this.tw.steer(this.tw.x + this.dx * 80, this.tw.z + this.dz * 80); this.tw.update(h); } sync(dt, t) { this.tw.sync(dt, t); } dispose() { this.tw.dispose(); }
+  down() {} move() {} up() {}
+  update(h) {
+    const S = STICK, c = this.be.g.camera, tg = this.be.g.controls.target; // the stick is read on the screen (tt2.js): up the screen is away from the camera, however it is turned
+    if (S.on && S.m > 0.12) { let fx = tg.x - c.position.x, fz = tg.z - c.position.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const wx = -fz * S.x - fx * S.y, wz = fx * S.x - fz * S.y, wl = Math.hypot(wx, wz) || 1; this.dx = wx / wl; this.dz = wz / wl; this.k = 0.45 + 0.75 * S.m; }
+    else if (this.dx !== undefined) this.k = Math.max(0.35, (this.k || 1) - h * 1.5); // let go: it carries on that way, easing to a drift
+    if (this.dx !== undefined) { this.tw.steerK = this.k; this.tw.steer(this.tw.x + this.dx * 80, this.tw.z + this.dz * 80); }
+    this.tw.update(h);
+  } sync(dt, t) { this.tw.sync(dt, t); } dispose() { this.tw.dispose(); }
   poi() { return { x: this.tw.x, z: this.tw.z, danger: this.tw.reach * 2.8, range: 340 }; }
   follow() { return [this.tw.x + this.tw.vx * 1.5, this.tw.z + this.tw.vz * 1.5]; }
   label() { return 'EF' + Math.max(0, Math.min(5, Math.floor((this.tw.size - 0.5) / 2.5 * 5.99))); }

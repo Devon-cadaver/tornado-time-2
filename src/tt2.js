@@ -3,6 +3,8 @@
 // before it is wrecked; the radio station opens over it. Everything else My Little Disaster had (the globe, the other modes) is gone.
 import { PLACES, PATH, placeKey, travel } from './places.js';
 import { openStation } from './radiobox.js';
+import { SKINS, skinKey, setSkin } from './tt2skins.js';
+export const STICK = { on: false, x: 0, y: 0, m: 0 }; // the joystick: pushed which way on the screen (x right, y down) and how far (0 to 1)
 const CSS = `
 #tt2{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;overflow-y:auto;
   background:radial-gradient(circle at 50% 30%,rgba(40,20,70,.55),rgba(10,6,22,.88));color:#fff;font:700 14px/1.2 system-ui,-apple-system,sans-serif;touch-action:pan-y}
@@ -21,6 +23,7 @@ const CSS = `
 #tt2 .lv button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;min-width:0;font-size:10px;line-height:1.1;background:#c9a6ff;border-width:2px;border-radius:10px;box-shadow:0 3px 0 #3a1a5a}
 #tt2 .lv button b{font-size:17px;color:#2a1038}
 #tt2 .lv button.on{background:#7dff3a;outline:3px solid #ffd24a}
+#tt2 .sk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(92vw,420px)}#tt2 .sk button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0;font-size:10px;background:#ffd24a;border-width:2px;border-radius:10px;box-shadow:0 3px 0 #3a1a5a}#tt2 .sk button b{font-size:20px}#tt2 .sk button.on{background:#7dff3a;outline:3px solid #fff}
 #tt2 .lv button:disabled{opacity:.4;box-shadow:none}`;
 let el = null;
 export function showStart(game) {
@@ -35,20 +38,21 @@ export function showStart(game) {
     '<button type="button" class="play">PLAY</button>' +
     '<div class="lab">LEVELS: WRECK A TOWN TO OPEN THE NEXT</div><div class="lv">' +
     PATH.map((k, i) => '<button type="button" data-k="' + k + '"' + (k === here ? ' class="on"' : '') + (i > reach ? ' disabled' : '') + '><b>' + (i > reach ? '\u{1F512}' : i + 1) + '</b>' + PLACES[k].name + '</button>').join('') +
-    '</div><button type="button" class="radio">\u{1F4FB} RADIO STATION</button>';
+    '</div><div class="lab">YOUR STORM</div><div class="sk">' + Object.keys(SKINS).map((k) => '<button type="button" data-s="' + k + '"' + (k === skinKey() ? ' class="on"' : '') + '><b>' + SKINS[k].icon + '</b>' + SKINS[k].name + '</button>').join('') + '</div><button type="button" class="radio">\u{1F4FB} RADIO STATION</button>';
   el.hidden = false; game.controls.enabled = false;
   el.querySelector('.play').onclick = () => { el.hidden = true; game.controls.enabled = true; document.body.classList.add('tt2Play'); game.startMode('be', 'tornado'); };
   el.querySelector('.radio').onclick = () => { if (game.audio) openStation(game.audio.music); };
+  for (const b of el.querySelectorAll('.sk button')) b.onclick = () => { setSkin(b.dataset.s); for (const o of el.querySelectorAll('.sk button')) o.classList.toggle('on', o === b); };
   for (const b of el.querySelectorAll('.lv button')) b.onclick = () => { const k = b.dataset.k; if (k === here) el.querySelector('.play').onclick(); else travel(k, 'be', { kind: 'tornado' }); };
 }
 // the joystick's picture: a ring where the finger lands and a knob that follows it (the steering itself is in be.js TornadoCtl)
 export function stickPicture() {
-  const st = document.createElement('style'); st.textContent = '#tt2Stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:#ffffff1a;border:2px solid #ffffff55;pointer-events:none;z-index:6;display:none}#tt2Stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#c9a6ffcc}';
+  const st = document.createElement('style'); st.textContent = '#zd-globe{display:none!important}#tt2Stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:#ffffff1a;border:2px solid #ffffff55;pointer-events:none;z-index:6;display:none}#tt2Stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#c9a6ffcc}';
   document.head.appendChild(st);
   const s = document.createElement('div'); s.id = 'tt2Stick'; s.innerHTML = '<i></i>'; document.body.appendChild(s); const k = s.firstChild;
   let id = null, x0 = 0, y0 = 0;
-  addEventListener('pointerdown', (e) => { if (id !== null || e.target.tagName !== 'CANVAS' || !document.body.classList.contains('tt2Play')) return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; s.style.left = x0 + 'px'; s.style.top = y0 + 'px'; k.style.transform = ''; s.style.display = 'block'; });
-  addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; let dx = e.clientX - x0, dy = e.clientY - y0; const d = Math.hypot(dx, dy); if (d > 36) { dx *= 36 / d; dy *= 36 / d; } k.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; });
-  const up = (e) => { if (e.pointerId !== id) return; id = null; s.style.display = 'none'; };
+  addEventListener('pointerdown', (e) => { if (id !== null || e.target.tagName !== 'CANVAS' || !document.body.classList.contains('tt2Play')) return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; s.style.left = x0 + 'px'; s.style.top = y0 + 'px'; k.style.transform = ''; s.style.display = 'block'; STICK.on = true; STICK.m = 0; });
+  addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; let dx = e.clientX - x0, dy = e.clientY - y0; const d = Math.hypot(dx, dy); if (d > 36) { dx *= 36 / d; dy *= 36 / d; } k.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; const m = Math.hypot(dx, dy); STICK.m = m / 36; if (m > 0) { STICK.x = dx / m; STICK.y = dy / m; } });
+  const up = (e) => { if (e.pointerId !== id) return; id = null; s.style.display = 'none'; STICK.on = false; };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }

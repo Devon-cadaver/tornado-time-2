@@ -122,10 +122,10 @@ export class Twister {
       });
       const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); return m;
     };
-    this.inner = funnel(1.0, '#302e2d', '#6e685f', 2.2, 1);
-    this.outer = funnel(0.36, '#6a655e', '#a89e8c', 1.4, 1.3);
+    this.inner = funnel(0.62, '#302e2d', '#6e685f', 2.2, 1);
+    this.outer = funnel(0.22, '#6a655e', '#a89e8c', 1.4, 1.3);
     this.outer.material.uniforms.uBand.value = 0.7;
-    this.cloud = puffs(170, (a, o) => { a[o] = Math.sqrt(Math.random()); a[o + 1] = Math.random() * 6.28; a[o + 2] = (Math.random() - 0.3) * 10; a[o + 3] = 26 + Math.random() * 30; }, '#2e3138', '#6a6c72', 0.75);
+    this.cloud = puffs(170, (a, o) => { a[o] = Math.sqrt(Math.random()); a[o + 1] = Math.random() * 6.28; a[o + 2] = (Math.random() - 0.3) * 10; a[o + 3] = 26 + Math.random() * 30; }, '#2e3138', '#6a6c72', 0.42); // (Tornado Time 2: thinner, so the town shows through)
     this.dust = puffs(220, (a, o) => { a[o] = Math.random(); a[o + 1] = Math.random() * 6.28; a[o + 2] = Math.random() * 16; a[o + 3] = 6 + Math.random() * 9; }, '#6a5a44', '#b09a78', 0.6);
     this.dust.material.uniforms.uRise.value = 3.2;
     scene.add(this.cloud, this.dust);
@@ -182,7 +182,7 @@ export class Twister {
     const B = city.bounds;
     let tvx, tvz;
     if (this.player) {
-      if (this.steerT) { const dx = this.steerT[0] - this.x, dz = this.steerT[1] - this.z, d = Math.hypot(dx, dz); if (d > 2) { const sp = this.speed * (1 + this.size * 0.15); tvx = dx / d * sp; tvz = dz / d * sp; } else { tvx = 0; tvz = 0; } }
+      if (this.steerT) { const dx = this.steerT[0] - this.x, dz = this.steerT[1] - this.z, d = Math.hypot(dx, dz); if (d > 2) { const sp = this.speed * (this.steerK ?? 1) * (1 + this.size * 0.15); tvx = dx / d * sp; tvz = dz / d * sp; } else { tvx = 0; tvz = 0; } }
       else { tvx = 0; tvz = 0; }
     } else {
       this.heading += (Math.random() - 0.5) * h * 0.8;
