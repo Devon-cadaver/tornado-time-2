@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"tt2","runtimeExecutable":"npx","runtimeArgs":["vite","--port","5291"],"port":5291}]}

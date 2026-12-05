@@ -272,8 +272,7 @@ export class BeTheDisaster {
     this.hits = new Hits(g, this.el.score); // points popping up where things fall, combos, the big moments
     this.chain = new Chain(this.D, (text, slow) => this.hits.moment(text, slow)); // the town finishes what the disaster starts
     g.addButton('zd-restart', 'Restart', () => this.start());
-    g.addButton('zd-pick', 'Disasters', () => g.toMenu('?mode=be'));
-    g.addButton('zd-menu-btn', 'Menu', () => g.toMenu());
+    g.addButton('zd-menu-btn', 'Menu', () => { location.href = location.pathname; }); // back to the start screen
     this.end = document.getElementById('zd-end') || document.createElement('div'); this.end.id = 'zd-end'; this.end.hidden = true;
     if (!this.end.parentNode) document.body.appendChild(this.end);
     // one finger drives the disaster; two fingers (or the right mouse button) pan, pinch or wheel to zoom
@@ -406,7 +405,7 @@ export class BeTheDisaster {
       this.pts += (raw - this.raw) * this.rate(); this.raw = raw; // a half second's wrecking at this moment's rate
       this.score = Math.round(this.pts + this.hits.bonus + this.extra); // the zombie modes count their horde too; the combos and landmarks on top
     }
-    this.chain.step(sdt); this.mix.step(this.t);
+    this.chain.step(sdt); // (no second disaster in Tornado Time 2)
     if (this.D.list.some(e => e.extra && e.alive)) this.mixT = Math.max(this.mixT, 8); else if (this.mixT > 0) this.mixT -= sdt;
     if (!this.said10 && RUN - this.t <= 10) { this.said10 = true; this.hits.say('10 seconds!', 'small'); }
     if (this.t >= RUN) this.finish();
@@ -454,9 +453,9 @@ export class BeTheDisaster {
       '<div class="stars" style="letter-spacing:0">' + rank + '</div>' +
       '<div class="score">Score ' + this.score.toLocaleString() + '</div>' +
       '<div class="xp">+' + r.xp.toLocaleString() + ' XP' + (r.levelUp ? ' · level up! Level ' + r.level : '') + '</div>' + road, lines,
-      (nextOpen ? '<button class="zd-btn go" type="button" id="zd-next">On to ' + PLACES[nextKey].name + '</button>' : '') + '<button class="zd-btn' + (nextOpen ? '' : ' go') + '" type="button" id="zd-again">Again</button><button class="zd-btn" type="button" id="zd-other">Other disaster</button>');
+      (nextOpen ? '<button class="zd-btn go" type="button" id="zd-next">On to ' + PLACES[nextKey].name + '</button>' : '') + '<button class="zd-btn' + (nextOpen ? '' : ' go') + '" type="button" id="zd-again">Again</button><button class="zd-btn" type="button" id="zd-other">Menu</button>');
     this.end.querySelector('#zd-again').onclick = () => this.start();
-    this.end.querySelector('#zd-other').onclick = () => this.g.toMenu('?mode=be');
+    this.end.querySelector('#zd-other').onclick = () => { location.href = location.pathname; };
     if (nextOpen) this.end.querySelector('#zd-next').onclick = () => g.journey(nextKey);
     setTimeout(() => { if (this.ended) this.end.hidden = false; }, 1700);
   }

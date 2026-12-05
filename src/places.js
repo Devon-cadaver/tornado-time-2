@@ -31,7 +31,7 @@ export const PATH = ['mesa', 'pines', 'crossing', 'dust', 'lakeside', 'harbor', 
 export function placeKey() {
   let k = new URLSearchParams(location.search).get('place');
   if (!k) try { k = localStorage.getItem('zday_place'); } catch (e) { /* no storage */ }
-  return k && PLACES[k] ? k : 'metro';
+  return k && PLACES[k] ? k : PATH[0]; // Tornado Time 2: the first level
 }
 // this page is now that place (built here, no page load): the address and the memory say so, for a later reload
 export function settle(key, mode, extra) {

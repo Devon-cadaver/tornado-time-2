@@ -42,7 +42,7 @@ const low = P.get('q') === 'low' || (coarse && P.get('q') !== 'high');
 const num = (k, d) => (P.has(k) ? parseFloat(P.get(k)) : d);
 noZoom(); // no double-tap or pinch zoom on phones (nozoom.js)
 const LW = () => document.documentElement.clientWidth || innerWidth, LH = () => document.documentElement.clientHeight || innerHeight; // the layout viewport: innerWidth shrinks when a phone's page is zoomed in, and the picture went small with it
-const mode = P.get('mode') || 'menu'; // menu | commander | be | sandbox | tv
+const mode = P.get('mode') || 'tt2'; // Tornado Time 2: the start screen over the town (tt2.js); ?mode=be starts the tornado straight away // menu | commander | be | sandbox | tv
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: P.has('shot') });
 renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.5 : 2));
@@ -149,7 +149,7 @@ function moveWorld(key, m, kind) {
   buildWorld();
   globe.setHere();
 }
-const needWorld = mode === 'hero' || mode === 'villain' || mode === 'commander' || mode === 'sandbox' || mode === 'tv' || ((mode === 'be' || mode === 'storm') && (P.has('kind') || mode === 'storm'));
+const needWorld = mode === 'tt2' || mode === 'be' || mode === 'hero' || mode === 'villain' || mode === 'commander' || mode === 'sandbox' || mode === 'tv' || ((mode === 'be' || mode === 'storm') && (P.has('kind') || mode === 'storm'));
 let game = null;
 if (needWorld) buildWorld();
 

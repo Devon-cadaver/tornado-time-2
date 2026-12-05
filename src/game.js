@@ -11,6 +11,7 @@ import { Commander } from './commander.js';
 import { Profile, UNLOCK, UPGRADES, LEVELS, MAX_LEVEL, HAZARD_LEVEL, BE_LEVEL } from './profile.js';
 import { HAZARDS, WEATHER, threatName } from './disasters.js';
 import { BeTheDisaster, BE } from './be.js';
+import { showStart } from './tt2.js';
 import { Gauge, SIZED } from './gauge.js';
 import { Responders } from './response.js';
 import { curvedHit } from './curve.js';
@@ -419,11 +420,12 @@ export class Game {
     else if (mode === 'tv') this.mode = new DisasterTV(this);
     else if (mode === 'commander') this.mode = new Commander(this);
     else if (mode === 'be' || mode === 'storm') { // ?mode=be&kind=lava starts that disaster, ?mode=be alone opens the picker
-      const d = new URLSearchParams(location.search).get('kind') || (mode === 'storm' ? 'tornado' : '');
+      const d = new URLSearchParams(location.search).get('kind') || 'tornado'; // Tornado Time 2: the tornado is the only disaster
       this.profile.mode = 'be';
       if (BE[d] && this.profile.level >= BE_LEVEL[d]) this.mode = new BeTheDisaster(this, d);
       else { this.mode = new Idle(); this.showMenu('be'); }
-    } else { this.mode = new Idle(); this.showMenu(); }
+    } else if (mode === 'tt2') { this.mode = new Idle(); this.profile.mode = 'be'; setTimeout(() => showStart(this), 0); }
+    else { this.mode = new Idle(); this.showMenu(); }
   }
 
   // the place's city and everything in it (main.js builds it: straight away for a game, once a place is picked from the menu)
