@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Twister } from './twister.js';
 import { CURVE } from './curve.js';
 import { buildVehicle } from './vehicles.js';
-import { S0, K } from './tt2storm.js';
+import { S0, K, visOf } from './tt2storm.js';
 // Tornado Time's rogue twister (src/ally/foes.js ROGUE)
 const ROGUE = { layers: [0x16061e, 0x5a1a8a, 0xff3ad0], op: [0.9, 0.55, 0.3], cloud: 0x140818, dust: 0x3a1a4a, junk: [0x1a1020, 0x8a2ab0, 0xff3ad0, 0x2a2a30], bolts: [0xff3ad0, 0xff8af0], boltGlow: 0xff2ac0, lights: [0xff3ad0, 0xb03aff, 0xffffff], glow: true };
 
@@ -56,7 +56,7 @@ export class Foes {
   shrink(m, x, z) { this.P.grow(-m); if (this.popT <= 0) { this.popT = 0.6; this.be.hits.pop(x ?? this.P.x, 40, z ?? this.P.z, '-SIZE', 'car'); } }
   boom(x, y, z, s = 1) { const f = this.D.ctx.fire; f.burst(x, y, z, 12, 5 * s); f.burst(x + 3 * s, y, z - 2 * s, 8, 4 * s); f.dustCloud(x, z, 7 * s, 12 * s); this.D.shake(0.35 * s); }
   scr(x, y, z) { // the screen point of a world point, bent the way the world is
-    const c = this.g.camera, r = this.g.renderer.domElement.getBoundingClientRect(), t = CURVE.c.value, v = this.v;
+    const c = this.g.camera, r = { left: 0, top: 0, width: innerWidth, height: innerHeight }, /* (the canvas fills the window: no layout read for every enemy every frame) */ t = CURVE.c.value, v = this.v;
     v.set(x, y - CURVE.k.value * ((x - t.x) ** 2 + (z - t.y) ** 2), z).project(c);
     return { x: (v.x * 0.5 + 0.5) * r.width + r.left, y: (-v.y * 0.5 + 0.5) * r.height + r.top, vx: v.x, vy: v.y, on: v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.92, ok: v.z < 1, r };
   }
@@ -215,7 +215,7 @@ export class Foes {
     rv.tag.firstChild.style.fontSize = '12px'; this.rival = rv;
     // Tornado Time's own rogue twister drawn over it (the town's twister underneath does the wrecking, unseen), its buildings torn up the same way
     const st = this.ctl && this.ctl.storm; if (st) { rv.look = st.extra(ROGUE); const lt = rv.look.userData.twister; for (const m of [tw.inner, tw.outer, tw.cloud, tw.dust, tw.junk]) if (m) m.visible = false; tw.boltT = 1e9; tw.onTear = (shell, b) => st.tear(shell, b, lt); }
-    const place = () => { if (rv.look) { rv.look.position.set(tw.x, 0, tw.z); rv.look.scale.setScalar(S0 * K * Math.max(0.001, tw.size)); rv.look.visible = tw.phase !== 'gone'; } };
+    const place = () => { if (rv.look) { rv.look.position.set(tw.x, 0, tw.z); rv.look.scale.setScalar(S0 * K * Math.max(0.001, visOf(tw.size))); rv.look.visible = tw.phase !== 'gone'; } };
     this.D.list.push({ type: 'rival', get alive() { return tw.alive && !rv.dead; }, update: (h) => tw.update(h), sync: (dt, t) => { tw.sync(dt, t); place(); }, dispose: () => { if (!rv.freed) { rv.freed = true; tw.dispose(); if (rv.look && st) st.drop(rv.look); } }, poi: () => (tw.phase === 'gone' ? null : { x: tw.x, z: tw.z, danger: tw.reach * 2.8, range: 340 }) });
     this.toast('ROGUE TWISTER!');
   }

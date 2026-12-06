@@ -88,7 +88,7 @@ const hemi = new THREE.HemisphereLight('#fff0d4', '#7a5c3c', num('hemi', 1.25));
 scene.add(hemi);
 const sun = new THREE.DirectionalLight('#ffd6a0', num('sun', 5.0));
 sun.castShadow = true;
-sun.shadow.mapSize.set(low ? 2048 : 4096, low ? 2048 : 4096);
+sun.shadow.mapSize.set(low ? 1024 : 4096, low ? 1024 : 4096); // (a phone: 1024, the shadows only cover what is in view, game.shadowSpan)
 const sc = sun.shadow.camera;
 sc.left = -300; sc.right = 300; sc.top = 300; sc.bottom = -300; sc.near = 10; sc.far = 1600;
 sc.layers.enable(1); // layer 1: low-detail stand-ins that only cast shadows (people, tree crowns)
@@ -161,11 +161,11 @@ addEventListener('resize', () => {
 });
 
 const clock = new THREE.Clock();
-renderer.shadowMap.autoUpdate = false; let shadowAt = -1; const camAt = new THREE.Vector3();
+renderer.shadowMap.autoUpdate = false; let shadowAt = -1, shadowN = 0; const camAt = new THREE.Vector3();
 let frames = 0, fpsT = 0, fps = 0, time = 0;
 // fewer pixels on a device that cannot keep up (Sean's older phones): under 26 fps for 3 s, a quarter step down to 0.8 at the
 // least; back up a step after 20 s over 45 fps (the blur's cost goes with the fourth power of it, the rest with the square)
-const PR_MAX = Math.min(devicePixelRatio, low ? 1.5 : 2); let prK = PR_MAX, slowT = 0, fastT = 0, prDownAt = -1e9, prN = 0, prT0 = performance.now(); // measured in real time (the frame step is capped, which flatters a slow phone)
+const PR_MAX = Math.min(devicePixelRatio, low ? 1.25 : 2); /* (Tornado Time 2: a phone starts at 1.25, was 1.5) */ let prK = PR_MAX, slowT = 0, fastT = 0, prDownAt = -1e9, prN = 0, prT0 = performance.now(); // measured in real time (the frame step is capped, which flatters a slow phone)
 const setPR = (k) => { prK = k; renderer.setPixelRatio(k); renderer.setSize(LW(), LH()); post.setSize(); };
 let loadingEl = document.getElementById('zd-loading'); // index.html's Loading, gone with the first frame
 const M = 10;
@@ -198,9 +198,9 @@ function frameBody() {
   outskirts.update(time, scene, sun, disasters.lightK, disasters.sunK);
   sun.position.copy(tg).addScaledVector(daylight.sunDir, 700); // the sun (or the moon) where the day and night cycle has it
   sun.target.position.copy(tg);
-  { const e = Math.max(300, Math.min(950, camera.position.distanceTo(tg) * 0.45)); if (e !== sc.right) { sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.far = 1600 + e; sc.updateProjectionMatrix(); } } // shadows cover what is in view
+  { const e = game.shadowSpan || Math.max(300, Math.min(950, camera.position.distanceTo(tg) * 0.45)); /* (Tornado Time 2's storm camera says how much it shows) */ if (e !== sc.right) { sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.far = 1600 + e; sc.updateProjectionMatrix(); } } // shadows cover what is in view
   // the shadow map only needs redrawing when the world has moved (a simulation step) or the view has
-  if (game.simT !== shadowAt || !camAt.equals(camera.position)) { renderer.shadowMap.needsUpdate = true; shadowAt = game.simT; camAt.copy(camera.position); }
+  if ((game.simT !== shadowAt || !camAt.equals(camera.position)) && !(low && (shadowN++ & 1))) { /* (a phone: every other frame) */ renderer.shadowMap.needsUpdate = true; shadowAt = game.simT; camAt.copy(camera.position); }
   const focus = fl ? pilot.focus : camera.position.distanceTo(game.focusAt || tg); // whatever Follow is on stays in focus
   const lv = fl ? pilot.lod : focus > 300 ? 3 : 0; if (city.far !== lv) { city.far = lv; city.lod(!!(lv & 1)); W.people.lod(!!(lv & 2)); W.traffic.lod(!!(lv & 2)); } // in fewer pieces: the tree crowns (1), the people and cars (2) - zoomed out or flying all of them, on the ground only the trees
   const nearZ = game.base && game.base.ward ? 0.25 : fl ? pilot.near : Math.max(10, focus * 0.2); // the near plane follows the zoom: far more depth precision, so flat rooftop details don't flicker on phones
@@ -223,7 +223,7 @@ function frameBody() {
   camera.position.x -= jx; camera.position.y -= jy; camera.position.z -= jz;
 
   frames++; fpsT += dt;
-  prN++; { const now = performance.now(), w = (now - prT0) / 1000; if (w >= 0.5) { const rf = prN / w; prN = 0; prT0 = now; if (document.hidden) slowT = fastT = 0; else if (rf < 26) { slowT += w; fastT = 0; } else { slowT = 0; fastT = rf > 45 ? fastT + w : 0; } if (slowT >= 3 && prK > 0.8) { setPR(Math.max(0.8, prK - 0.25)); slowT = 0; prDownAt = now; } else if (fastT >= 20 && prK < PR_MAX && now - prDownAt > 20000) { setPR(Math.min(PR_MAX, prK + 0.25)); fastT = 0; } } } // the pixel ratio after the real frame rate
+  prN++; { const now = performance.now(), w = (now - prT0) / 1000; if (w >= 0.5) { const rf = prN / w; prN = 0; prT0 = now; if (document.hidden) slowT = fastT = 0; else if (rf < (low ? 40 : 26)) { slowT += w; fastT = 0; } else { slowT = 0; fastT = rf > 45 ? fastT + w : 0; } if (slowT >= (low ? 2 : 3) && prK > 0.8) { setPR(Math.max(0.8, prK - 0.25)); slowT = 0; prDownAt = now; } else if (fastT >= 20 && prK < PR_MAX && now - prDownAt > 20000) { setPR(Math.min(PR_MAX, prK + 0.25)); fastT = 0; } } } // the pixel ratio after the real frame rate
   if (fpsT > 0.5) {
     fps = Math.round(frames / fpsT); frames = 0; fpsT = 0;
   }

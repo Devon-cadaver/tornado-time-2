@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { Twister } from './twister.js';
 import { skinKey } from './tt2skins.js';
-import { Storm, K, S0, MAX_S, rankOf } from './tt2storm.js';
+import { Storm, K, S0, MAX_S, rankOf, visOf } from './tt2storm.js';
+// who the storm can pull off their feet from a distance: people out and about (not indoors, on roofs, in cars or already flying)
+const FREE = new Uint8Array(32); for (const s of [ST.WALK, ST.IDLE, ST.FLEE, ST.RETURN, ST.SEEK, ST.COP, ST.FIREMAN, ST.FILM, ST.PRAY, ST.GO]) FREE[s] = 1;
 import { STICK } from './tt2.js';
 import { TTHud } from './tt2ui.js';
 import { Splash } from './water.js';
@@ -65,12 +67,12 @@ class TornadoCtl {
     const tw = this.tw = new Twister(D, x, z, { player: true, size: 1, speed: 1 });
     this.size = 1; this.shown = 1; this.mass = 0; this.boostT = 0; this.rank = 0; this.zoom = 1; this.played = 0; this.moveTo = null;
     const hs = city.buildings.map((b) => (b.top - b.baseY) / K); this.hMax = Math.max(3.2, ...hs);
-    this.massTarget = hs.reduce((a, h) => a + h, 0) * 0.6 + 12; // F5 after eating 60% of the town's height (Tornado Time: 42%, scaled down for its big maps; these towns are packed tighter, so a straight 60%: a bot playing perfectly gets there in about 35 s)
-    Object.defineProperty(tw, 'reach', { get: () => 1.6 * me.shown * K });
+    this.massTarget = hs.reduce((a, h) => a + h, 0) * 0.6 + 12; // what F5 takes: about 60% of the town (a bot that never misses gets there in 35 to 45 s)
+    Object.defineProperty(tw, 'reach', { get: () => 1.6 * visOf(me.shown) * K });
     Object.defineProperty(tw, 'maxH', { get: () => (3.2 + ((me.shown - 1) / (MAX_S - 1)) * (me.hMax - 3.2 + 0.1)) * K });
-    tw.applySize = () => { const k = me.shown * S0 * K; tw.H = 11 * k; tw.r0 = 0.35 * k; tw.r1 = 3.6 * k; tw.vort.H = tw.H; tw.vort.scale = 0.3 + 0.3 * me.shown; };
-    tw.grow = (m) => me.addMass(m * me.massTarget / 2500); tw.massTarget = 2500; // (the enemies, tt2foes.js, feed and seed it in those units)
-    const eaten = tw.onEat; tw.onEat = (kind, value) => { if (eaten) eaten(kind, value); me.addMass(kind === 'buildings' ? (value - 40) / 6 / K : kind === 'cars' ? 0.4 : kind === 'trees' ? 0.05 : 0.12); };
+    tw.applySize = () => { const k = visOf(me.shown) * S0 * K; tw.H = 11 * k; tw.r0 = 0.35 * k; tw.r1 = 3.6 * k; tw.vort.H = tw.H; tw.vort.scale = 0.3 + 0.3 * me.shown; };
+    tw.grow = (m) => me.addSize(m / 2500); tw.massTarget = 2500; // the enemies (tt2foes.js) feed and seed it in those units: 2500 is a whole size step (F0 to F5 is 2), so a plane eaten (120) is about a ninth of an F level
+    const eaten = tw.onEat; tw.eat = (kind, value) => { tw.eaten[kind]++; if (eaten) eaten(kind, value); me.addMass(kind === 'buildings' ? (value - 40) / 6 / K : kind === 'cars' ? 0.4 : kind === 'trees' ? 0.05 : 0.06); }; // (counted once: the town's own eat also grew it through grow, which doubled every bite)
     tw.onTear = (shell, b) => me.storm.tear(shell, b);
     for (const m of [tw.inner, tw.outer, tw.cloud, tw.dust, tw.junk]) if (m) m.visible = false;
     tw.boltT = 1e9; tw.applySize();
@@ -79,7 +81,10 @@ class TornadoCtl {
     D.list.push(wrap(this));
   }
   get alive() { return this.tw.alive; }
-  addMass(m) { if (!Number.isFinite(m)) return; this.mass = Math.max(0, this.mass + m); this.size = Math.min(MAX_S, 1 + (MAX_S - 1) * Math.min(1, this.mass / this.massTarget)); }
+  // size from what it has eaten. A bigger storm sweeps a wider path (it eats about as fast as its reach squared), so the mass
+  // a level takes goes up as its size cubed, so each F level takes about as long as the one before (linear, F1 to F5 took 8 s)
+  addMass(m) { if (!Number.isFinite(m)) return; this.mass = Math.max(0, this.mass + m); const v = Math.cbrt(1 + Math.min(1, this.mass / this.massTarget) * (Math.pow(visOf(MAX_S), 3) - 1)); this.size = Math.min(MAX_S, 1 + (v - 1) / (visOf(MAX_S) - 1) * (MAX_S - 1)); }
+  addSize(ds) { if (!Number.isFinite(ds)) return; const s = Math.max(1, Math.min(MAX_S, this.size + ds)), v = visOf(s), V = visOf(MAX_S); this.mass = (v * v * v - 1) / (V * V * V - 1) * this.massTarget; this.size = s; }
   rankNow() { return rankOf(this.shown); }
   speedNow() { return (3.2 + this.shown * 0.7) * K * (this.boostT > 0 ? 1.7 : 1); }
   // a tap (moved under 10 px, under 300 ms) is in tt2.js's STICK: here, where it landed in the town
@@ -107,12 +112,42 @@ class TornadoCtl {
     tw.vx = mx / Math.max(h, 1e-3); tw.vz = mz / Math.max(h, 1e-3); tw.steerT = null;
     this.shown += (this.size - this.shown) * Math.min(1, h * 1.5); tw.size = this.shown; tw.speed = sp; tw.applySize();
     const vx = tw.vx, vz = tw.vz; tw.vx = tw.vz = 0; tw.update(h); tw.vx = vx; tw.vz = vz; // (moved above, so its own movement is held at nothing)
+    this.pull(h);
+  }
+  // people out in the open are pulled off their feet from three times the storm's reach: thrown tumbling (people.js: a rag doll)
+  // toward it and round it, rising as they near, and a building in the way knocks them back off its wall; after a few knocks they
+  // go up and over. At the funnel the storm takes them (the town's twister's orbit)
+  pull(h) {
+    const tw = this.tw, p = this.be.D.ctx.people, city = this.be.D.ctx.city, R = tw.reach, PR = R * 3, x = tw.x, z = tw.z, L = this.sucked || (this.sucked = []);
+    if (L.length < 40) p.around(x, z, PR, (j, d2) => {
+      if (!FREE[p.st[j]] || L.length >= 40) return; const d = Math.sqrt(d2); if (d < R) return; // (the funnel takes those itself)
+      if (Math.random() > h * (0.4 + 2.4 * (1 - d / PR))) return; // nearer: sooner
+      const ux = (x - p.x[j]) / (d || 1), uz = (z - p.z[j]) / (d || 1); p.fling(j, ux * 4 - uz * 2, 3 + Math.random() * 4, uz * 4 + ux * 2); if (p.st[j] === ST.AIR) L.push({ j, t: 0, bump: 0, hits: 0 });
+    });
+    for (let n = L.length - 1; n >= 0; n--) {
+      const o = L[n], j = o.j; if (p.st[j] !== ST.AIR) { L.splice(n, 1); continue; } o.t += h;
+      const dx = x - p.x[j], dz = z - p.z[j], d = Math.hypot(dx, dz) || 1;
+      if (d < R) { p.st[j] = ST.EXT; tw.addOrbit(j); tw.eat('people', 10); L.splice(n, 1); continue; } // into the funnel
+      if (o.t > 7 || d > PR * 1.4) { L.splice(n, 1); continue; } // got away: falls where it is
+      const k = Math.max(0, 1 - d / PR), ux = dx / d, uz = dz / d;
+      if (o.bump > 0) o.bump -= h; // knocked back off a wall: a moment to fly before the wind has it again
+      else { const sp = R * (1.2 + 3.2 * k), f = Math.min(1, h * 2.5); p.tx[j] += (ux * sp - uz * sp * 0.55 - p.tx[j]) * f; p.tz[j] += (uz * sp + ux * sp * 0.55 - p.tz[j]) * f; p.wt[j] += ((o.hits >= 3 ? 14 : 2 + 9 * k) - p.wt[j]) * Math.min(1, h * 2); }
+      // a wall in the way (just ahead, below its roof): off it they bounce, spinning
+      const nx = p.x[j] + p.tx[j] * h * 2, nz = p.z[j] + p.tz[j] * h * 2, y = p.y[j]; let hit = null;
+      city.buildingsNear(nx, nz, 0.01, (kb, dd, b) => { if (!hit && y < b.top && nx > b.x0 && nx < b.x1 && nz > b.z0 && nz < b.z1) hit = b; });
+      if (hit) {
+        const zFace = p.x[j] > hit.x0 && p.x[j] < hit.x1; // already between its x walls: coming in through a z wall
+        if (zFace) { p.tz[j] *= -0.55; p.tx[j] *= 0.7; } else { p.tx[j] *= -0.55; p.tz[j] *= 0.7; }
+        p.wt[j] = 2 + Math.random() * 4; o.bump = 0.3; o.hits++;
+        if (o.hits === 1 && Math.random() < 0.5) this.be.D.ctx.fire.burst(p.x[j], y, p.z[j], 3, 0.6); // a puff where they hit
+      }
+    }
   }
   sync(dt, t) {
     const tw = this.tw; this.tw.sync(dt, t); this.storm.place(tw.x, tw.z, this.shown); this.storm.update(dt);
     // the camera: Tornado Time's iso view (45 degrees round, 0.72 up), following the storm, pulling back as it grows
-    const g = this.be.g, cam = g.camera, ctr = g.controls, a = innerWidth / innerHeight, s = this.shown, view = 6.5 + s * 2.6 + Math.max(0, s - 1.4) * 3.2, half = (a < 1 ? view / a * 0.8 : view) * (this.be.tth ? this.be.tth.zoom : this.zoom) * K;
-    const dist = half / Math.tan(cam.fov * Math.PI / 360);
+    const g = this.be.g, cam = g.camera, ctr = g.controls, a = innerWidth / innerHeight, s = (this.shown + visOf(this.shown)) / 2, view = 6.5 + s * 2.6 + Math.max(0, s - 1.4) * 3.2, half = (a < 1 ? view / a * 0.8 : view) * (this.be.tth ? this.be.tth.zoom : this.zoom) * K;
+    const dist = half / Math.tan(cam.fov * Math.PI / 360); g.shadowSpan = Math.max(60, half * 1.7); // (main.js: shadows drawn over what is in view only)
     this.camT.lerp(_v.set(tw.x, 0, tw.z), this.cam0 ? 1 : Math.min(1, dt * 3)); this.cam0 = false;
     ctr.enabled = false; ctr.minDistance = 10; ctr.maxDistance = 5000; ctr.minPolarAngle = 0; ctr.maxPolarAngle = 1.5;
     ctr.target.copy(this.camT); cam.position.copy(this.camT).addScaledVector(ISO, dist); cam.lookAt(this.camT);

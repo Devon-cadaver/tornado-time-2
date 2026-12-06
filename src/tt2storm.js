@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { createTwisters, setWorldScale } from './tt1/tornado.js';
 
 export const K = 4, S0 = 0.34, MAX_S = 3; // the town against Tornado Time's; the storm's scale at size 1; its final size
+export const visOf = (s) => 1 + (s - 1) * 2.5; // how big the storm looks (and reaches) at size s: as Tornado Time at the start, twice its size at F5 (Sean, 2026-12-05)
 export const rankOf = (s) => Math.min(5, Math.floor(((s - 1) / (MAX_S - 1)) * 5 + 0.02)); // F0 to F5, as in Tornado Time
 
 // Tornado Time's fx calls (sizes in its own units) onto the town's fire system, rate-limited: Tornado Time throws a puff of
@@ -34,7 +35,7 @@ export class Storm {
     const B = D.ctx.city.bounds; if (this.tws.setBounds) this.tws.setBounds({ x: (B.x1 - B.x0) / 2, z: (B.z1 - B.z0) / 2 });
     this.g = this.tws.make(true, [], skinKey && skinKey !== 'classic' ? skinKey : null); scene.add(this.g); this.tw = this.g.userData.twister;
   }
-  place(x, z, s) { this.g.position.set(x, 0, z); this.g.scale.setScalar(S0 * K * s); }
+  place(x, z, s) { this.g.position.set(x, 0, z); this.g.scale.setScalar(S0 * K * visOf(s)); }
   // a torn building's copy is hidden once it has been cut into pieces: then it leaves the scene
   update(dt) { this.tws.update(dt); const S = this.shells; for (let i = S.length - 1; i >= 0; i--) if (!S[i].visible) { if (S[i].parent) S[i].parent.remove(S[i]); S.splice(i, 1); } }
   strike(x, z) { this.tws.strikeAt(this.tw, new THREE.Vector3(x, 0.2, z)); }
