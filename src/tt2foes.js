@@ -4,6 +4,10 @@
 import * as THREE from 'three';
 import { Twister } from './twister.js';
 import { CURVE } from './curve.js';
+import { buildVehicle } from './vehicles.js';
+import { S0, K } from './tt2storm.js';
+// Tornado Time's rogue twister (src/ally/foes.js ROGUE)
+const ROGUE = { layers: [0x16061e, 0x5a1a8a, 0xff3ad0], op: [0.9, 0.55, 0.3], cloud: 0x140818, dust: 0x3a1a4a, junk: [0x1a1020, 0x8a2ab0, 0xff3ad0, 0x2a2a30], bolts: [0xff3ad0, 0xff8af0], boltGlow: 0xff2ac0, lights: [0xff3ad0, 0xb03aff, 0xffffff], glow: true };
 
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const BX = new THREE.BoxGeometry(1, 1, 1), CY = new THREE.CylinderGeometry(0.5, 0.5, 1, 8), SP = new THREE.SphereGeometry(1, 6, 4), RING = new THREE.RingGeometry(0.86, 1, 40);
@@ -12,32 +16,19 @@ const M = { white: L(0xf2f2f2), orange: L(0xf07a28), dark: L(0x2a2e33), glass: L
 M.lamp = new THREE.MeshBasicMaterial({ color: 0xfff2c0 }); M.spray = new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.8, depthWrite: false }); M.shell = new THREE.MeshBasicMaterial({ color: 0xffc060 });
 const part = (par, mat, sx, sy, sz, x, y, z, geo = BX) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); par.add(m); return m; };
 
-function makePlane() { // the cloud seeder (TT1 units.js), wingspan about 40 here
-  const g = new THREE.Group(), props = [];
-  part(g, M.white, 0.42, 0.42, 2.4, 0, 0, 0); part(g, M.glass, 0.36, 0.2, 0.45, 0, 0.2, 0.75); part(g, M.orange, 3.4, 0.08, 0.6, 0, 0.05, 0.1); part(g, M.white, 1.3, 0.06, 0.38, 0, 0.05, -1.05); part(g, M.orange, 0.06, 0.5, 0.42, 0, 0.3, -1.05);
-  for (const x of [-0.9, 0.9]) { part(g, M.white, 0.22, 0.22, 0.6, x, 0, 0.35); props.push(part(g, M.dark, 0.9, 0.06, 0.06, x, 0, 0.67)); }
-  for (const x of [-1.5, 1.5]) part(g, M.orange, 0.12, 0.12, 0.3, x, -0.06, 0.05);
-  g.userData.props = props; g.scale.setScalar(12); return g;
+// the enemies are the town's own vehicles (vehicles.js: the same kit, colours and shading as its cars and trucks, so they look
+// like they belong in it), made bigger so they read from up where the storm is watched. The town's vehicles face +x; these face +z
+function zv(id, s) { const g = new THREE.Group(), v = buildVehicle(id); v.rotation.y = -Math.PI / 2; v.scale.setScalar(s); v.traverse((m) => { if (m.isMesh) m.castShadow = true; }); g.add(v); return g; }
+function makePlane() { // the cloud seeder, wingspan about 34
+  const g = zv('seeder_plane', 4); g.userData.props = []; return g;
 }
-function makeChaser() { // the storm chaser's armoured truck (TT1 units.js)
-  const g = new THREE.Group();
-  part(g, M.steel, 0.95, 0.42, 1.9, 0, 0.42, 0); part(g, M.steel, 0.82, 0.32, 1.05, 0, 0.78, -0.15); part(g, M.glass, 0.78, 0.04, 0.42, 0, 0.82, 0.52).rotation.x = -0.55;
-  for (const x of [-0.42, 0.42]) { part(g, M.glass, 0.02, 0.18, 0.32, x, 0.8, -0.05); part(g, M.dsteel, 0.06, 0.34, 1.75, x * 1.12, 0.32, 0.02); }
-  part(g, M.dsteel, 1.0, 0.36, 0.12, 0, 0.36, 1.0).rotation.x = 0.35;
-  for (let i = 0; i < 5; i++) part(g, M.lamp, 0.09, 0.08, 0.04, -0.24 + i * 0.12, 0.3, 1.08);
-  for (const z of [0.6, -0.4, -0.72]) for (const x of [-0.46, 0.46]) part(g, M.tire, 0.34, 0.14, 0.34, x, 0.17, z, CY).rotation.z = Math.PI / 2;
-  part(g, M.steel, 0.42, 0.18, 0.4, 0, 1.03, -0.2); part(g, M.glass, 0.38, 0.1, 0.36, 0, 1.08, -0.2);
-  const mast = new THREE.Group(); mast.position.set(0, 1.12, -0.25); g.add(mast); part(mast, M.dsteel, 0.04, 0.55, 0.04, 0, 0.28, 0); part(mast, M.dsteel, 0.6, 0.03, 0.03, 0, 0.52, 0); g.userData.mast = mast;
+function makeChaser() { // the storm chaser's truck, with its camera flash
+  const g = zv('storm_chaser', 2.2), mast = new THREE.Group(); mast.position.set(0, 8, -1); g.add(mast); g.userData.mast = mast;
   const fm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  g.userData.flash = part(g, fm, 0.6, 0.6, 0.6, 0, 1.0, 0.4, SP); g.userData.fm = fm; g.scale.setScalar(5.5); return g;
+  g.userData.flash = part(g, fm, 3.3, 3.3, 3.3, 0, 6, 2.5, SP); g.userData.fm = fm; return g;
 }
-function makeTank() { // the army's tank (TT1 units.js): tracks, hull, turret and a long gun
-  const g = new THREE.Group();
-  for (const s of [-1, 1]) { part(g, M.black, 0.24, 0.26, 1.7, s * 0.42, 0.14, 0); part(g, M.olive, 0.3, 0.03, 1.66, s * 0.42, 0.285, 0); }
-  part(g, M.black, 0.6, 0.2, 1.4, 0, 0.2, 0); part(g, M.olive, 0.98, 0.2, 1.22, 0, 0.4, -0.06); part(g, M.light, 0.98, 0.06, 0.5, 0, 0.4, 0.66).rotation.x = 0.5;
-  const tur = new THREE.Group(); tur.position.set(0, 0.62, -0.05); g.add(tur);
-  part(tur, M.olive, 0.6, 0.22, 0.66, 0, 0, 0); part(tur, M.light, 0.46, 0.18, 0.2, 0, -0.01, 0.4); part(tur, M.dsteel, 0.5, 0.14, 0.2, 0, 0, -0.42); part(tur, M.black, 0.09, 0.95, 0.09, 0, 0, 0.92, CY).rotation.x = Math.PI / 2;
-  g.userData.tur = tur; g.scale.setScalar(6); return g;
+function makeTank() { // the army's tank (the town's Abrams); its gun fires from the turret (tur: where the shell leaves)
+  const g = zv('abrams', 1.4), tur = new THREE.Group(); tur.position.set(0, 3.6, 0); tur.scale.setScalar(6); g.add(tur); g.userData.tur = tur; return g;
 }
 
 const CSS = `.tt2foe{position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:none;font:700 11px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;will-change:transform;text-align:center;white-space:nowrap}
@@ -55,9 +46,11 @@ export class Foes {
   }
   get ctl() { return this.be.ctl; }
   get P() { return this.be.ctl && this.be.ctl.tw; }
-  rank() { const s = this.P.size; return clamp(Math.floor((s - 0.5) / 2.5 * 5.99), 0, 5); }
-  speed() { const p = this.P; return p.speed * (1 + p.size * 0.15); }
-  toast(t, ms = 2200) { this.g.toast(t, ms); }
+  rank() { const c = this.ctl; if (c && c.rankNow) return c.rankNow(); const s = this.P.size; return clamp(Math.floor((s - 0.5) / 2.5 * 5.99), 0, 5); }
+  speed() { const c = this.ctl; if (c && c.speedNow) return c.speedNow(); const p = this.P; return p.speed * (1 + p.size * 0.15); }
+  toast(t, ms = 2200) { if (this.be.tth) this.be.tth.banner(t, ms / 1000); else this.g.toast(t, ms); }
+  // each enemy on the mini map: where, its icon, its colour
+  eachDot(f) { for (const p of this.planes) f(p.g.position.x, p.g.position.z, '✈', '#9fd6ff'); if (this.chaser) f(this.chaser.x, this.chaser.z, '\u{1F4F7}', '#ffffff'); for (const t of this.tanks) f(t.x, t.z, '✖', '#ff5a3a'); if (this.rival && !this.rival.dead) f(this.rival.tw.x, this.rival.tw.z, '\u{1F32A}', '#ff9a3a'); }
   pts(n, x, y, z, label) { this.be.extra += n; this.be.hits.pop(x, y, z, label + ' +' + n); } // score, and the number floats up where it happened
   grow(m) { this.P.grow(m); const c = this.ctl; if (c) c.boostT = Math.max(c.boostT || 0, 2.2); } // feeding on an enemy: bigger, and a short speed boost
   shrink(m, x, z) { this.P.grow(-m); if (this.popT <= 0) { this.popT = 0.6; this.be.hits.pop(x ?? this.P.x, 40, z ?? this.P.z, '-SIZE', 'car'); } }
@@ -220,10 +213,13 @@ export class Foes {
     if (x === P.x) { x = (B.x0 + B.x1) / 2; z = (B.z0 + B.z1) / 2; }
     const s0 = clamp(P.size * rnd(0.8, 1.15), 0.6, 3), tw = new Twister(this.D, x, z, { size: s0, life: 50, speed: 14 }), rv = { tw, s0, cut: 0, stun: 0, immune: 0, biteT: 0, clash: 0, hold: 0, out: false, dead: false, arrow: this.mark('🌪️'), tag: this.mark('', 'tag') };
     rv.tag.firstChild.style.fontSize = '12px'; this.rival = rv;
-    this.D.list.push({ type: 'rival', get alive() { return tw.alive && !rv.dead; }, update: (h) => tw.update(h), sync: (dt, t) => tw.sync(dt, t), dispose: () => { if (!rv.freed) { rv.freed = true; tw.dispose(); } }, poi: () => (tw.phase === 'gone' ? null : { x: tw.x, z: tw.z, danger: tw.reach * 2.8, range: 340 }) });
+    // Tornado Time's own rogue twister drawn over it (the town's twister underneath does the wrecking, unseen), its buildings torn up the same way
+    const st = this.ctl && this.ctl.storm; if (st) { rv.look = st.extra(ROGUE); const lt = rv.look.userData.twister; for (const m of [tw.inner, tw.outer, tw.cloud, tw.dust, tw.junk]) if (m) m.visible = false; tw.boltT = 1e9; tw.onTear = (shell, b) => st.tear(shell, b, lt); }
+    const place = () => { if (rv.look) { rv.look.position.set(tw.x, 0, tw.z); rv.look.scale.setScalar(S0 * K * Math.max(0.001, tw.size)); rv.look.visible = tw.phase !== 'gone'; } };
+    this.D.list.push({ type: 'rival', get alive() { return tw.alive && !rv.dead; }, update: (h) => tw.update(h), sync: (dt, t) => { tw.sync(dt, t); place(); }, dispose: () => { if (!rv.freed) { rv.freed = true; tw.dispose(); if (rv.look && st) st.drop(rv.look); } }, poi: () => (tw.phase === 'gone' ? null : { x: tw.x, z: tw.z, danger: tw.reach * 2.8, range: 340 }) });
     this.toast('ROGUE TWISTER!');
   }
-  endRival() { const rv = this.rival; if (!rv) return; rv.dead = true; this.unmark(rv.arrow); this.unmark(rv.tag); this.rival = null; this.rivalT = rnd(28, 40); }
+  endRival() { const rv = this.rival; if (!rv) return; rv.dead = true; if (rv.look && this.ctl && this.ctl.storm) { this.ctl.storm.drop(rv.look); rv.look = null; } this.unmark(rv.arrow); this.unmark(rv.tag); this.rival = null; this.rivalT = rnd(28, 40); }
   zapRival() {
     const rv = this.rival, tw = rv.tw; this.D.strike(tw.x, tw.z, { from: tw.H * 0.9 });
     if (rv.immune > 0) { this.be.hits.pop(tw.x, 50, tw.z, 'NO EFFECT YET', 'car'); return; }

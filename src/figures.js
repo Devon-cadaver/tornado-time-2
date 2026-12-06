@@ -177,7 +177,7 @@ vec3 rotZ(vec3 p, float py, float a) {
     bool crawl = (an == 8.0);
     bool armsOut = (an == 3.0 || an == 5.0 || an == 6.0 || an == 7.0 || an == 9.0);
     bool zombie = (an == 3.0 || an == 5.0 || an == 9.0);
-    bool kneel = (an == 10.0), swing = (an == 11.0), swim = (an == 12.0), curl = (an == 13.0);
+    bool kneel = (an == 10.0), swing = (an == 11.0), swim = (an == 12.0), curl = (an == 13.0), flail = (an == 14.0); // flail: a rag doll in the wind (Tornado Time 2), every limb whipped about on its own
     float chop = swing ? max(0.0, sin(uTime * 7.0 + ph)) : 0.0; // the weapon comes down hard, then back up
     // gait: stride rate (when it goes by the clock), hip swing, knee fold in the swing, arm swing, elbow bend, forward lean
     float freq = 0.0, hipA = 0.0, kneeA = 0.0, armA = 0.0, el0 = 0.12, elA = 0.0, lean = 0.0;
@@ -196,6 +196,7 @@ vec3 rotZ(vec3 p, float py, float a) {
     if (leg) {
       float hip, knee;
       if (crawl) { hip = sideA ? 0.9 : 0.7; knee = -0.35; }
+      else if (flail) { hip = sin(uTime * 13.0 + ph + (sideA ? 0.0 : 2.1)) * 1.1; knee = -0.7 - 0.6 * sin(uTime * 9.0 + ph * 1.3 + (sideA ? 0.0 : 1.7)); }
       else if (kneel) { hip = 0.0; knee = -1.57; } // thighs straight down, shins flat on the ground behind
       else if (curl) { hip = 0.25; knee = -1.9; } // down on the heels, knees tucked
       else if (swing) { hip = sideA ? 0.28 : -0.22; knee = -0.25; } // feet planted wide
@@ -209,6 +210,7 @@ vec3 rotZ(vec3 p, float py, float a) {
     } else if (arm) {
       float sh, el;
       if (crawl) { float cz = sin(uTime * 4.0 + ph) * 0.5; sh = sideA ? 1.9 + cz : 1.9 - cz; el = 0.0; }
+      else if (flail) { sh = 1.6 + sin(uTime * 11.0 + ph * 0.7 + (sideA ? 0.0 : 2.4)) * 1.5; el = 0.3 + 0.9 * max(0.0, sin(uTime * 8.0 + ph + (sideA ? 0.0 : 1.1))); }
       else if (kneel) { sh = 0.45; el = 1.95; } // hands together in front of the face
       else if (curl) { sh = 2.7; el = 2.1; } // arms wrapped over the head
       else if (swing) { sh = 2.5 - 2.1 * chop; el = 0.25 + 0.3 * chop; }
@@ -220,6 +222,8 @@ vec3 rotZ(vec3 p, float py, float a) {
     }
     else if (limb == 5.0 && zombie) transformed = rotZ(transformed, ${NECK}, 0.35);
     else if (limb == 5.0 && crawl) transformed = rotZ(transformed, ${NECK}, -0.9);
+    else if (limb == 5.0 && flail) transformed = rotZ(transformed, ${NECK}, sin(uTime * 10.0 + ph) * 0.55); // the head lolls
+    if (flail && !leg) transformed = rotZ(transformed, ${HIP}, sin(uTime * 6.0 + ph * 1.7) * 0.6); // bent back and forth at the waist
     else if (limb == 5.0 && kneel) transformed = rotZ(transformed, ${NECK}, 0.45); // head bowed
     else if (limb == 5.0 && curl) transformed = rotZ(transformed, ${NECK}, 0.7); // head tucked in
     if (curl && !leg) transformed = rotZ(transformed, ${HIP}, -1.25); // folded forward over the knees

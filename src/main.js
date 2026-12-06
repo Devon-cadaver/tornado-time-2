@@ -101,7 +101,8 @@ scene.add(sun, sun.target);
 // keeps playing
 const post = new Post(renderer, { samples: low ? 0 : 4 });
 if (P.has('blur')) post.opts.blurFrac = num('blur', 0.018);
-if (P.get('dof') === '0') post.opts.dof = false;
+if (P.get('dof') !== '1') post.opts.dof = false; // Tornado Time 2: no tilt-shift blur (Tornado Time has none, and it hid the action)
+post.opts.sepia = 0.08; // a lighter warm grade, nearer Tornado Time's clean colours
 if (P.get('grade') === '0') post.opts.grade = false;
 let W = null, tex = null;
 function buildWorld() {
@@ -239,10 +240,10 @@ game.horde = new Horde(game, { camera, controls, post, renderer }); game.base = 
 game.bandGame = new BandGame(game, { camera, controls, post, renderer }); // and the band, played to the beat
 game.moveWorld = moveWorld;
 game.audio = new Audio(camera, controls); // sound: switched on by the first tap
-game.radio = new Radio(game.audio); // the announcer
+game.radio = null; // Tornado Time 2: no news announcer (its lines were for My Little Disaster's zombie towns; kept in radio.js for the Zombie Air Raid game later)
 if (!game.menu.hidden) { game.audio.music.setMenu(true); game.audio.ufo(game.menuPanel === 'main'); } // the theme on the menus; the saucer humming
 // the see-through eye button is gone (Sean): see.js stays off
-if (game.menu.hidden) game.radio.begin(game.modeName === 'be' && game.mode ? game.mode.kind : null);
+if (game.menu.hidden && game.radio) game.radio.begin(game.modeName === 'be' && game.mode ? game.mode.kind : null);
 const globe = game.globe = new Globe(renderer); let globeWas = false; // the world from orbit: the big city and the towns
 globe.known = (key) => game.profile.beaten(key); // the towns won in show their names
 globe.statusFor = () => game.townStatus(game.modeName); // Commander and Be The Disaster: towns further down the road are locked
@@ -266,7 +267,7 @@ if (!game.menu.hidden && !viaSky) {
   document.head.appendChild(st);
   const gate = document.createElement('div'); gate.id = 'zd-play'; gate.innerHTML = '<div class="t">MY LITTLE<br>DISASTER</div><div class="s">Save it, wreck it, or sit back and bet on it!</div><button type="button">PLAY</button>';
   game.menu.style.visibility = 'hidden'; document.body.classList.add('zd-gate'); document.body.appendChild(gate);
-  const go = (e) => { if (e) e.stopPropagation(); gate.remove(); removeEventListener('keydown', key); document.body.classList.remove('zd-gate'); game.menu.style.visibility = ''; game.menu.classList.add('pop'); setTimeout(() => game.menu.classList.remove('pop'), 600); setTimeout(() => game.radio.farIdent(), 2500); }; // the call sign, once, from far off
+  const go = (e) => { if (e) e.stopPropagation(); gate.remove(); removeEventListener('keydown', key); document.body.classList.remove('zd-gate'); game.menu.style.visibility = ''; game.menu.classList.add('pop'); setTimeout(() => game.menu.classList.remove('pop'), 600); setTimeout(() => { if (game.radio) game.radio.farIdent(); }, 2500); }; // the call sign, once, from far off
   const key = (e) => { if (e.key === 'Enter' || e.key === ' ') go(); };
   gate.onclick = go; addEventListener('keydown', key); // the tap itself has started the sound (audio.js: the first tap)
 } // the menu sits over the planet (come up from a town: pulling back off it)

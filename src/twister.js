@@ -192,7 +192,7 @@ export class Twister {
       if (this.z < B.z0 + m) this.heading = Math.PI / 2; else if (this.z > B.z1 - m) this.heading = -Math.PI / 2;
       tvx = Math.cos(this.heading) * this.speed; tvz = Math.sin(this.heading) * this.speed;
     }
-    const k = Math.min(1, h * (this.player ? 9 : 1.5)); this.vx += (tvx - this.vx) * k; // (the player's storm answers the stick at once) this.vz += (tvz - this.vz) * k;
+    const k = Math.min(1, h * (this.player ? 9 : 1.5)); this.vx += (tvx - this.vx) * k; this.vz += (tvz - this.vz) * k; // (the player's storm answers the stick at once)
     this.x = Math.min(B.x1, Math.max(B.x0, this.x + this.vx * h)); this.z = Math.min(B.z1, Math.max(B.z0, this.z + this.vz * h));
     this.lean.x += (this.vx * 0.12 - this.lean.x) * Math.min(1, h); this.lean.y += (this.vz * 0.12 - this.lean.y) * Math.min(1, h);
     this.vort.x = this.x; this.vort.z = this.z; this.vort.lx = this.lean.x * this.H * 0.22; this.vort.lz = this.lean.y * this.H * 0.22;
@@ -231,7 +231,7 @@ export class Twister {
     if (++this.stepN % 3 === 0) {
       city.buildingsNear(x, z, R * 0.85, (kb, d, b) => {
         const hgt = b.top - b.baseY;
-        if (hgt <= this.maxH) { const shell = city.extractBuilding(kb); if (D.destroyBuilding(kb, 'tear', { vanish: true })) { this.shred.add(shell, b); for (const j of people.lifted) this.addOrbit(j); people.lifted.length = 0; this.eat('buildings', 40 + hgt * 6); } }
+        if (hgt <= this.maxH) { const shell = city.extractBuilding(kb); if (D.destroyBuilding(kb, 'tear', { vanish: true })) { if (this.onTear) this.onTear(shell, b, kb); else this.shred.add(shell, b); for (const j of people.lifted) this.addOrbit(j); people.lifted.length = 0; this.eat('buildings', 40 + hgt * 6); } }
         else if (!this.damaged.has(kb)) {
           this.damaged.add(kb); city.char(kb, 0.86);
           const wc = b.wallCol, hex = new THREE.Color(wc[0], wc[1], wc[2]).getHex();

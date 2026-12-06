@@ -2013,7 +2013,7 @@ export class People {
       else if (s === S.CLIMB) tilt = -1.1;
       else if (s === S.JUMP) tilt = Math.sin(t * 9 + i) * 1.2;
       else if (s === S.EXT && this.fx[i] === 3) an = 12; // on a rescue rope, holding on with both hands
-      else if (s === S.EXT || s === S.AIR) tilt = t * (5 + (i % 5)) + i;
+      else if (s === S.EXT || s === S.AIR) { tilt = t * (5 + (i % 5)) + i; an = 14; const w = t * (3 + (i % 4)) + i * 0.7; this.hx[i] = Math.cos(w); this.hz[i] = Math.sin(w); } // a rag doll: limbs flung about (figures.js flail), tumbling end over end and spinning round
       else if (s === S.DEAD) { tilt = Math.PI / 2; y += 0.17; }
       else if (s === S.EVAC) { const T = this.body[i], f = Math.min(1, T / BODY_HOP), c = Math.max(0, (T - (BODY_T - BODY_END)) / BODY_END), sp = Math.hypot(this.tx[i], this.tz[i]); // a body: thrown back in a tumbling hop, down on its side, sliding to a stop, lying, then crumbling small into dust
         if (sp > 0.05) { const nx = this.x[i] + this.tx[i] * dts, nz = this.z[i] + this.tz[i] * dts; if (this.walkable(nx, nz)) { this.x[i] = nx; this.z[i] = nz; this.y[i] = this.groundY(nx, nz); } const k = Math.exp(-dts * (f < 1 ? 1.5 : 7)); this.tx[i] *= k; this.tz[i] *= k; } else this.tx[i] = this.tz[i] = 0;
