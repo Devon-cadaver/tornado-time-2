@@ -202,7 +202,7 @@ function frameBody() {
   // the shadow map only needs redrawing when the world has moved (a simulation step) or the view has
   if ((game.simT !== shadowAt || !camAt.equals(camera.position)) && !(low && (shadowN++ & 1))) { /* (a phone: every other frame) */ renderer.shadowMap.needsUpdate = true; shadowAt = game.simT; camAt.copy(camera.position); }
   const focus = fl ? pilot.focus : camera.position.distanceTo(game.focusAt || tg); // whatever Follow is on stays in focus
-  const lv = fl ? pilot.lod : focus > 300 ? 3 : 0; if (city.far !== lv) { city.far = lv; city.lod(!!(lv & 1)); W.people.lod(!!(lv & 2)); W.traffic.lod(!!(lv & 2)); } // in fewer pieces: the tree crowns (1), the people and cars (2) - zoomed out or flying all of them, on the ground only the trees
+  const lv = fl ? pilot.lod : low || focus > 300 ? 3 : 0; /* (Tornado Time 2: a phone always draws the lighter trees, people and cars: half the triangles, and at this size the same picture) */ if (city.far !== lv) { city.far = lv; city.lod(!!(lv & 1)); W.people.lod(!!(lv & 2)); W.traffic.lod(!!(lv & 2)); } // in fewer pieces: the tree crowns (1), the people and cars (2) - zoomed out or flying all of them, on the ground only the trees
   const nearZ = game.base && game.base.ward ? 0.25 : fl ? pilot.near : Math.max(10, focus * 0.2); // the near plane follows the zoom: far more depth precision, so flat rooftop details don't flicker on phones
   if (Math.abs(camera.near - nearZ) > 0.5) { camera.near = nearZ; camera.updateProjectionMatrix(); }
   // camera shake (quakes, blasts, the tsunami): a jolt for this frame only
@@ -285,7 +285,7 @@ function worldReady() {
   W.searchlights = new Searchlights(scene, { game, traffic, helis, city, daylight }); // beams at night on the trouble
   window.__lights = W.searchlights;
   W.rail = game.rail = city.rail ? new Rail({ scene, city, disasters, post }) : null; // the neon city's trains overhead
-  W.band = game.band = new Band({ scene, game, city, people, traffic, fire, disasters, camera, controls, get music() { return game.audio && game.audio.music; } }); // the house band, playing the theme
+  W.band = game.band = mode === 'be' || mode === 'tt2' ? null /* Tornado Time 2: no stage show in its rounds (a hundred pieces drawn twice a frame, four bodies posed, for something off screen) */ : new Band({ scene, game, city, people, traffic, fire, disasters, camera, controls, get music() { return game.audio && game.audio.music; } }); // the house band, playing the theme
   for (const k of damageOf(placeKey())) if (city.buildings[k] && !city.dead[k]) { people.clearBuilding(k, 'spare'); city.hideBuilding(k); city.addRubble(k, 0.75); }
   window.__z = { see: SEE, THREE, scene, camera, controls, renderer, post, city, traffic, people, fire, game, daylight, helis, disasters, outskirts, sirens, sun, hemi, setView, buildMs, audio: game.audio, info: () => renderer.info.render };
 }

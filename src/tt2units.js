@@ -293,3 +293,54 @@ export function makeGunship(look = {}) {
     glow([ball(0.12, 5.05, 2.3, 0.3, '#fff', 1, 6)], lamp(0xff2a1a)), glow([ball(0.12, -5.05, 2.3, 0.3, '#fff', 1, 6)], lamp(0x2aff5a)));
   g.userData.gun = gun; g.userData.muzzle = muzzle; g.userData.rotor = rotor; g.userData.tail = tail; g.userData.pods = pods; g.userData.span = 15; return g;
 }
+
+// ---------------------------------------------------------------- the napalm bomber: a four engine heavy, glass nose, twin fins, the bay doors open under it
+export function makeBomber(look = {}) {
+  const L = Object.assign({ hull: 0x6b705a, hull2: 0x4a4f40, trim: 0xe8a33a, glass: 0x5f8fa0, glow: 0xff7a2a }, look);
+  seed = 91; const g = new THREE.Group(), p = [], B_DARK = '#1b1d1f', B_MET = '#8a8e92', B_TYRE = '#141414';
+  // the fuselage: a long tube in three sections, a flat belly, the spine fairing, the glazed nose and its frames
+  p.push(cyl(1.5, 1.5, 9.0, 0, 2.2, 0.5, L.hull, 'z', 16), cyl(1.5, 1.05, 2.6, 0, 2.2, 6.3, L.hull, 'z', 16), cyl(0.75, 1.5, 5.4, 0, 2.45, -6.7, L.hull, 'z', 14),
+    box(2.3, 0.5, 8.6, 0, 0.95, 0.4, L.hull2, { bot: [0.8, 0.96], shade: 0.4 }), box(1.1, 0.4, 6.0, 0, 3.6, -1.0, L.hull2, { top: [0.6, 0.9] }),
+    ball(1.05, 0, 2.2, 7.5, L.glass, 1, 14), cyl(1.08, 1.08, 0.1, 0, 2.2, 7.55, L.hull2, 'z', 14), box(0.08, 2.1, 0.08, 0, 2.2, 8.2, L.hull2), box(2.1, 0.08, 0.08, 0, 2.2, 8.2, L.hull2));
+  // the cockpit: a stepped glasshouse with frames, a dorsal turret behind it with twin guns, a tail gunner's glass
+  p.push(box(1.7, 0.9, 2.6, 0, 3.75, 4.2, L.glass, { top: [0.75, 0.6], shear: [0, -0.3] }), box(1.8, 0.1, 2.7, 0, 3.32, 4.2, L.hull2), box(0.08, 0.08, 2.2, 0, 4.22, 3.9, L.hull2),
+    box(1.75, 0.08, 0.08, 0, 4.0, 4.6, L.hull2), ball(0.7, 0, 3.75, 0.6, L.glass, 0.9, 12), cyl(0.75, 0.75, 0.16, 0, 3.6, 0.6, L.hull2, 'y', 12),
+    ball(0.6, 0, 2.5, -9.4, L.glass, 1, 10), cyl(0.62, 0.62, 0.12, 0, 2.5, -9.2, L.hull2, 'z', 10));
+  for (const s of [-1, 1]) p.push(cyl(0.05, 0.05, 1.3, s * 0.16, 4.0, 1.2, B_DARK, 'z', 6), cyl(0.05, 0.05, 1.1, s * 0.14, 2.5, -10.2, B_DARK, 'z', 6), box(0.06, 0.5, 9.0, s * 1.5, 2.25, 0.5, L.trim));
+  // the wings: a thick root tapering to the tip, an accent band, flaps scored along the back, a lamp housing at each tip
+  for (const s of [-1, 1]) {
+    p.push(box(5.4, 0.5, 4.0, s * 4.0, 2.75, 1.0, L.hull, { top: [1, 0.8], shear: [0, -0.2] }), box(5.6, 0.36, 2.9, s * 9.3, 2.85, 0.75, L.hull, { top: [1, 0.8], rz: s * 0.04 }),
+      box(1.4, 0.3, 2.0, s * 12.7, 2.98, 0.55, L.hull, { top: [0.7, 0.7], rz: s * 0.04 }), box(0.5, 0.38, 2.95, s * 10.6, 2.9, 0.75, L.trim, { rz: s * 0.04 }),
+      box(9.0, 0.04, 0.06, s * 7.0, 3.05, -0.35, B_DARK), box(4.6, 0.06, 0.9, s * 4.4, 2.7, -1.3, L.hull2), box(4.6, 0.06, 0.7, s * 9.3, 2.84, -0.9, L.hull2));
+    // two engines a side: the nacelle, a cowl ring, the dark face, a spinner, an exhaust stain, an intake scoop under
+    for (const [ex, ez, er] of [[4.2, 3.2, 0.85], [8.6, 2.7, 0.78]]) {
+      p.push(cyl(er, er * 0.8, 3.6, s * ex, 2.55, ez - 0.9, L.hull, 'z', 14), cyl(er + 0.06, er + 0.06, 0.5, s * ex, 2.55, ez + 0.75, L.trim, 'z', 14), cyl(er - 0.08, er - 0.08, 0.1, s * ex, 2.55, ez + 1.02, B_DARK, 'z', 12),
+        cyl(er * 0.6, er * 0.3, 1.6, s * ex, 2.5, ez - 3.2, L.hull2, 'z', 10), box(0.5, 0.3, 1.2, s * ex, 1.85, ez + 0.1, L.hull2, { bot: [0.8, 0.8] }), box(0.5, 0.03, 2.2, s * ex, 3.12, ez - 1.6, B_DARK));
+    }
+  }
+  // the tail: a wide stabiliser, a fin with a rudder at each end, the accent on the rudders
+  p.push(box(8.4, 0.24, 2.2, 0, 3.05, -8.6, L.hull, { top: [1, 0.8] }), box(8.0, 0.05, 0.7, 0, 3.1, -9.5, L.hull2));
+  for (const s of [-1, 1]) p.push(box(0.22, 3.2, 2.4, s * 4.2, 3.3, -8.7, L.hull, { top: [1, 0.6], bot: [1, 0.7] }), box(0.24, 1.2, 0.8, s * 4.2, 4.2, -9.55, L.trim), box(0.24, 0.5, 2.0, s * 4.2, 1.95, -8.7, L.hull2, { bot: [1, 0.6] }));
+  // the bomb bay: its dark opening, the two doors hanging open, a rack of canisters seen inside
+  p.push(box(1.5, 0.12, 4.4, 0, 0.78, 0.6, B_DARK));
+  for (const s of [-1, 1]) p.push(box(0.1, 0.9, 4.4, s * 0.95, 0.42, 0.6, L.hull2, { rz: s * -0.5 }));
+  for (let i = 0; i < 4; i++) p.push(cyl(0.3, 0.3, 0.8, (i % 2 ? 0.36 : -0.36), 0.9, -0.6 + (i >> 1) * 1.6 + 0.3, L.trim, 'z', 8), cyl(0.31, 0.31, 0.12, (i % 2 ? 0.36 : -0.36), 0.9, -0.6 + (i >> 1) * 1.6 + 0.3, B_DARK, 'z', 8));
+  // a belly ball turret, aerials, a wire mast, wheels tucked half into the inner nacelles
+  p.push(ball(0.6, 0, 0.75, -3.4, L.glass, 1, 10), cyl(0.64, 0.64, 0.12, 0, 0.95, -3.4, L.hull2, 'y', 10), box(0.05, 1.1, 0.05, 0, 4.3, 2.2, B_DARK), box(0.05, 0.7, 0.3, 0, 4.0, -3.4, B_DARK), box(0.03, 0.03, 5.6, 0, 4.82, -0.6, B_DARK));
+  for (const s of [-1, 1]) p.push(cyl(0.55, 0.55, 0.4, s * 4.2, 1.7, 1.9, B_TYRE, 'x', 12), cyl(0.26, 0.26, 0.42, s * 4.2, 1.7, 1.9, B_MET, 'x', 8));
+  // panel lines round the tube, rivet rows on the wings
+  for (let i = 0; i < 5; i++) p.push(cyl(1.52, 1.52, 0.05, 0, 2.2, -3.2 + i * 1.9, L.hull2, 'z', 16));
+  g.add(mesh(p));
+  // the propellers: a hub and three blades each, turning; a blurred disc behind them
+  const props = [], disc = new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) for (const [ex, ez, er] of [[4.2, 3.2, 0.85], [8.6, 2.7, 0.78]]) {
+    const q = [cyl(0.02, 0.3, 0.7, 0, 0, 0.3, L.trim, 'z', 8)]; for (let k = 0; k < 3; k++) q.push(box(0.26, 1.9, 0.06, 0, 0.95, 0.12, B_DARK, { top: [0.6, 1], rz: k * Math.PI * 2 / 3 }));
+    const pr = new THREE.Group(); pr.add(mesh(q)); const d = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), disc); d.position.z = 0.1; pr.add(d); pr.position.set(s * ex, 2.55, ez + 1.1); g.add(pr); props.push(pr);
+  }
+  // lamps: the wing tips, the tail, a glow in the bay
+  const glowMat = lamp(L.glow), lamps = [];
+  for (const [x, y, z, hex] of [[-13.4, 3.0, 0.55, 0xff3030], [13.4, 3.0, 0.55, 0x40ff60], [0, 3.6, -9.6, 0xffffff]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lamp(hex)); m.position.set(x, y, z); g.add(m); lamps.push(m); }
+  const bay = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 3.8), glowMat); bay.position.set(0, 0.86, 0.6); g.add(bay);
+  g.scale.setScalar(0.9); g.userData = { props, lamps, glowMat, bay: [0, 0.6, 0.6], span: 27 };
+  return g;
+}

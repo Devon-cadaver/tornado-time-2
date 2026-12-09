@@ -28,7 +28,7 @@ export class Daylight {
     this.sunDir = new THREE.Vector3(-0.78, 0.72, -0.2).normalize();
     this.az0 = Math.atan2(this.sunDir.x, this.sunDir.z);
     this.azNoon = this.az0 - 0.49; // highest over here; rising 75 degrees one side of it, setting 75 degrees the other
-    this.night = 0;
+    this.night = 0; this.lift = 0; // lift: how much brighter than a true night (Tornado Time 2 plays through it, and has to be seen on a phone)
     const tex = poolTexture();
     const quad = new THREE.PlaneGeometry(1, 1); quad.rotateX(-Math.PI / 2);
     // street lamps: one warm pool each, static
@@ -69,16 +69,17 @@ export class Daylight {
     const elev = this.elevation(d), mElev = this.moonElevation(d);
     const dayK = sstep(-6, 8, elev), sunK = sstep(-2, 12, elev);
     const night = this.night = 1 - dayK, moonK = sstep(-2, 14, mElev) * sstep(0.3, 0.9, night);
-    if (sunK > 0.02 || (moonK <= 0.02 && elev > mElev)) { // the sun: long shadows and orange light as it sinks, gone below the horizon
+    const L = this.lift; // (lifted: the moon is always there once the sun has gone, no black gap between the two)
+    if (sunK > 0.02 || (!L && moonK <= 0.02 && elev > mElev)) { // the sun: long shadows and orange light as it sinks, gone below the horizon
       this.aim(this.sunArc(d), elev);
       this.sun.intensity = 5 * sunK;
       this.sun.color.copy(DAY_SUN).lerp(LOW_SUN, 1 - sstep(0, 18, elev));
     } else { // the moon: pale blue, its shadows swinging round as it crosses
-      this.aim(this.moonArc(d), mElev);
-      this.sun.intensity = 1.6 * moonK;
+      this.aim(L ? Math.max(-0.8, Math.min(0.8, this.moonArc(d))) : this.moonArc(d), L ? Math.max(mElev, 26) : mElev);
+      this.sun.intensity = 1.6 * (L ? Math.max(moonK, 0.8 * night) : moonK) * (1 + 1.6 * L);
       this.sun.color.copy(MOON);
     }
-    this.hemi.intensity = 0.55 + 0.7 * dayK;
+    this.hemi.intensity = 0.55 + 0.7 * dayK + 1.3 * this.lift * night;
     this.hemi.color.copy(SKY_DAY).lerp(SKY_NIGHT, night);
     this.hemi.groundColor.copy(GND_DAY).lerp(GND_NIGHT, night);
     const dusk = sstep(-10, 4, elev) * (1 - sstep(4, 22, elev));

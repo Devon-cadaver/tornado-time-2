@@ -209,7 +209,7 @@ export class Post {
     u.cameraNear.value = camera.near; u.cameraFar.value = camera.far;
     u.focus.value = focus; u.band.value = focus * o.bandK; u.range.value = focus * o.rangeK;
     const maxFull = this.h * o.blurFrac;
-    u.maxBlur.value = Math.max(1.5, maxFull / 2);
+    u.maxBlur.value = o.dof ? Math.max(1.5, maxFull / 2) : 0.01; // no tilt-shift: the half-size pass is a plain copy for the glow, none of the blur's many samples
     f.maxBlurFull.value = maxFull;
     f.exposure.value = o.exposure; f.time.value = time; f.glow.value = o.glow; f.sepia.value = o.sepia; f.night.value = o.night || 0; f.flash.value = o.flash || 0;
     f.gradeOn.value = o.grade ? 1 : 0; f.dofOn.value = o.dof ? 1 : 0;

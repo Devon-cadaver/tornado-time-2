@@ -5,7 +5,7 @@ import { PLACES, PATH, placeKey, travel } from './places.js';
 import { openStation } from './radiobox.js';
 import { SKINS, skinKey, setSkin } from './tt2skins.js';
 import { radar, blip, rb, row, shield, howTo, pick } from './tt2radar.js';
-import { LOOKS, lookKey, setLook, lookOf, swatch, HORDES, hordeKey, setHorde, hordeOf } from './tt2looks.js';
+import { LOOKS, lookKey, setLook, lookOf, swatch, HORDES, hordeKey, setHorde, hordeOf, shipKey, setShip } from './tt2looks.js';
 export const STICK = { on: false, x: 0, y: 0, m: 0, moved: 0 }; // the joystick: pushed which way on the screen (x right, y down) and how far (0 to 1)
 const CSS = `
 #tt2{z-index:60}
@@ -13,7 +13,7 @@ const CSS = `
 #sRadar{--S:min(92vw,350px,calc(100vh - 352px))}
 #tt2 .gtabs{display:flex;gap:6px;flex:none}#tt2 .gtabs button{margin:0;padding:6px 11px 5px;border-radius:18px;border:2px solid #6b4a22;background:#1a120cf2;color:#d9c29a;font:900 11.5px/1 system-ui,sans-serif;letter-spacing:.04em;white-space:nowrap}
 #tt2 .gtabs button b{font-size:15px;font-weight:400;margin-right:4px;vertical-align:-1px}#tt2 .gtabs button.on{border-color:#7dff3a;color:#13200a;background:#7dff3a;box-shadow:0 0 12px #7dff3a88}
-#tt2 .ropts.four{gap:2px}#tt2 .ropts.four .oblip{width:80px}#tt2 .ropts.four .oblip .oi{width:56px;height:56px;font-size:26px}
+#tt2 .ropts.four{gap:2px}#tt2 .ropts.four .oblip{width:80px}#tt2 .ropts.four .oblip .oi{width:56px;height:56px;font-size:26px}#tt2 .ropts.five{gap:0}#tt2 .ropts.five .oblip{width:68px}#tt2 .ropts.five .oblip .oi{width:50px;height:50px;font-size:23px}#tt2 .ropts.five .oblip b{font-size:10px}#tt2 .ropts.five .oblip small{font-size:8.5px}
 #sRadar .pg{position:absolute;top:50%;width:13%;height:13%;margin:0;padding:0;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #e8a33a;background:#1a120cf2;color:#ffd24a;font:900 calc(var(--S)*.05)/1 system-ui,sans-serif;display:grid;place-content:center}
 #sRadar .pg.l{left:22%}#sRadar .pg.r{left:78%}#sRadar .pg:disabled{opacity:.25}
 @media (orientation:landscape) and (max-height:520px){#tt2{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto auto;column-gap:22px;align-content:center;justify-content:center;align-items:center}#tt2[hidden]{display:none}#tt2>h1,#tt2>.sub,#tt2>.gtabs{grid-column:2}#sRadar{--S:calc(100vh - 28px);grid-column:1;grid-row:1 / 5}#tt2>.ropts,#tt2>.rrow{grid-column:2}}`;
@@ -65,14 +65,16 @@ export function showStart(game) {
   // the round choices under it: your storm (a tap takes the next one), the radio station
   const opts = document.createElement('div'); opts.className = 'ropts';
   const mk = (k, title) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'oblip'; b.innerHTML = '<span class="oi"></span><b>' + title + '</b><small></small>'; b.style.setProperty('--k', k); opts.appendChild(b); return b; };
-  const bSk = mk('#ffd24a', kind === 'tornado' ? 'STORM' : kind === 'beam' ? 'SAUCER' : 'GUNSHIP'), bHo = kind === 'airraid' ? mk('#b8ff2a', 'HORDE') : null, bRa = mk('#ff8a5a', 'RADIO'), bHow = mk('#9ad65a', 'HOW TO');
-  if (bHo) opts.classList.add('four');
+  const bCr = kind === 'airraid' ? mk('#5ad6ff', 'AIRCRAFT') : null; // Zombie Air Raid: the gunship or the napalm bomber (a tap takes the other)
+  const bSk = mk('#ffd24a', kind === 'tornado' ? 'STORM' : kind === 'beam' ? 'SAUCER' : 'PAINT'), bHo = kind === 'airraid' ? mk('#b8ff2a', 'HORDE') : null, bRa = mk('#ff8a5a', 'RADIO'), bHow = mk('#9ad65a', 'HOW TO');
+  if (bHo) opts.classList.add('four', 'five');
   if (kind === 'tornado') { // your storm: a tap takes the next one
     const skin = () => { const S = SKINS[skinKey()]; bSk.firstChild.textContent = S.icon; bSk.lastChild.textContent = S.name.toUpperCase(); };
     bSk.onclick = () => { const ks = Object.keys(SKINS); setSkin(ks[(ks.indexOf(skinKey()) + 1) % ks.length]); skin(); }; skin();
   } else { // your craft's paint, and the horde's look: a card to choose from (tt2looks.js)
-    const c = kind === 'beam' ? 'ufo' : 'heli', skin = () => { const L = lookOf(c); bSk.firstChild.textContent = L.icon; bSk.firstChild.style.background = swatch(L); bSk.lastChild.textContent = L[c].toUpperCase(); };
-    bSk.onclick = () => pick(kind === 'beam' ? 'YOUR SAUCER' : 'YOUR GUNSHIP', LOOKS.map((L) => ({ key: L.key, icon: L.icon, name: L[c], sw: swatch(L) })), lookKey(c), (k) => { setLook(c, k); skin(); }); skin();
+    const kindOf = () => (kind === 'beam' ? 'ufo' : shipKey()), skin = () => { const c = kindOf(), L = lookOf(c); bSk.firstChild.textContent = L.icon; bSk.firstChild.style.background = swatch(L); bSk.lastChild.textContent = L[c].toUpperCase(); };
+    bSk.onclick = () => { const c = kindOf(); pick(c === 'ufo' ? 'YOUR SAUCER' : c === 'bomber' ? 'YOUR BOMBER' : 'YOUR GUNSHIP', LOOKS.map((L) => ({ key: L.key, icon: L.icon, name: L[c], sw: swatch(L) })), lookKey(c), (k) => { setLook(c, k); skin(); }); }; skin();
+    if (bCr) { const sub = el.querySelector('.sub'), cr = () => { const b = shipKey() === 'bomber'; bCr.firstChild.textContent = b ? '✈️' : '🚁'; bCr.lastChild.textContent = b ? 'BOMBER' : 'GUNSHIP'; if (sub) sub.textContent = b ? 'You are the bomber. Burn the horde out!' : GAMES.airraid.sub; skin(); }; bCr.onclick = () => { setShip(shipKey() === 'bomber' ? 'heli' : 'bomber'); cr(); }; cr(); }
     if (bHo) { const h = () => { const H = hordeOf(); bHo.firstChild.textContent = H.icon; bHo.lastChild.textContent = H.name.toUpperCase(); }; bHo.onclick = () => pick('THE HORDE', HORDES.map((H) => ({ key: H.key, icon: H.icon, name: H.name })), hordeKey(), (k) => { setHorde(k); h(); }); h(); }
   }
   bRa.firstChild.textContent = '📻'; bRa.lastChild.textContent = 'STATION'; bRa.onclick = () => { if (game.audio) openStation(game.audio.music); };

@@ -496,6 +496,15 @@ export class BeTheDisaster {
   tap() {}
   busy() { return true; } // a finger here drives the disaster
   phase() { return 0.1 + (this.t / (this.run || RUN)) * 0.25; }
+  // Tornado Time 2's day and night: each town down the road has its own time of day, and the light moves through the round:
+  // an afternoon into sunset, then a dusk into moonlight, then the last of the night into sunrise. Only the light: the
+  // people stay out as by day (phase, above), and the night is lifted so the round can be read on a phone
+  lightPhase() {
+    if (!this.tth) return this.phase();
+    const D = this.g.daylight; if (D) D.lift = 1;
+    if (this.span == null) { const at = PATH.indexOf(placeKey()); this.span = [[0.08, 0.4], [0.34, 0.62], [0.8, 1.08]][(at < 0 ? 0 : at) % 3]; }
+    const u = Math.min(1, this.t / (this.run || RUN)); return this.span[0] + (this.span[1] - this.span[0]) * u;
+  }
   zombieNight() { return this.kind === 'zombies'; } // the zombie run is a night run; the other runs' starting outbreaks do not bring the dark
 
   update(sdt, dt) {
@@ -542,12 +551,12 @@ export class BeTheDisaster {
   hud(dt = 1) {
     const e = this.el, G = this.got || { b: 0, dead: 0, abd: 0, cars: 0 }, left = Math.max(0, (this.run || RUN) - this.t);
     const was = Math.round(this.shown); this.shown += (this.score - this.shown) * Math.min(1, dt * 7); if (this.score - this.shown < 1) this.shown = this.score; // the score rolls up
+    if (this.tth) { this.tth.frame(dt, left); return; } // Tornado Time's own HUD is up: the pills under it are hidden, nothing written to them
     const now = Math.round(this.shown); e.score.textContent = now.toLocaleString();
     if (now > was + 50) { const p = e.score.parentNode; p.classList.add('bump'); clearTimeout(this.bumpT); this.bumpT = setTimeout(() => p.classList.remove('bump'), 130); }
     e.clock.parentNode.classList.toggle('hurry', left <= 10);
     e.what.textContent = BE[this.kind].name + (this.ctl && this.ctl.label ? ' · ' + this.ctl.label() : '');
     e.b.textContent = G.b; e.p.textContent = G.dead + G.abd; e.c.textContent = G.cars;
-    if (this.tth) this.tth.frame(dt, left);
     e.clock.textContent = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
   }
 

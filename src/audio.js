@@ -293,7 +293,8 @@ export class Audio {
     if (this.ctx) { if (this.ctx.state !== 'running' && (!this.muted || this.music.level || this.radioOn()) && !document.hidden) this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ } // play even with the phone's silent switch on
-    const c = this.ctx = new AC();
+    let c0 = null; if (matchMedia('(pointer: coarse)').matches) { try { c0 = new AC({ latencyHint: 'playback' }); } catch (e) { c0 = null; } } // a phone: the longer sound buffer, so a slow frame does not make the music skip
+    const c = this.ctx = c0 || new AC();
     this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -16; this.comp.ratio.value = 4; this.comp.attack.value = 0.004; this.comp.release.value = 0.25;
     this.master = c.createGain(); this.master.gain.value = LEVELS[this.level];
     this.bus = c.createGain(); this.bus.connect(this.comp); this.comp.connect(this.master); this.master.connect(c.destination);

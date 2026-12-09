@@ -35,13 +35,19 @@ const ROWS = [ // key, icon, the saucer's name, the gunship's name, hull, panels
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 // kind: 'ufo' (the saucer) or 'heli' (the gunship)
 export const LOOKS = ROWS.map((r) => ({ key: r[0], icon: r[1], ufo: r[2], heli: r[3], pal: r[4] == null ? null : { hull: r[4], hull2: r[5], trim: r[6], dome: r[7], glass: r[7], glow: r[8] } }));
-const DEF = { ufo: { glow: 0x7dff3a }, heli: { glow: 0xff5a3a, ray: 0xffd24a } };
+const DEF = { ufo: { glow: 0x7dff3a }, heli: { glow: 0xff5a3a, ray: 0xffd24a }, bomber: { glow: 0xff7a2a, ray: 0xffd24a } };
+// the bomber's names (Tornado Time's), in the rows' order
+const BOMBERS = ['Olive Bomber', 'Stink Bomber', 'Hallowbomber', 'Frostbomber', 'Blaze Bomber', 'Chomp Bomber', 'Bunny Bomber', 'Acid Bomber', 'Liberty Bomber', 'Pie Bomber', 'Grave Bomber', 'Spook Bomber', "S'more Bomber", 'Comet Bomber', 'Warp Bomber', 'Grid Bomber', 'Void Bomber', 'Bug Bomber', 'Toon Bomber', 'Noir Bomber', 'Slasher Bomber', 'Disco Bomber', 'Bit Bomber', 'Cat Bomber', 'Cash Bomber', 'Quack Bomber', 'Moo Bomber', 'Doodle Bomber'];
+LOOKS.forEach((l, i) => { l.bomber = BOMBERS[i] || 'Bomber'; });
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
 export const lookKey = (kind) => { const k = get('tt2_look_' + kind, 'classic'); return LOOKS.some((l) => l.key === k) ? k : 'classic'; };
 export const setLook = (kind, key) => put('tt2_look_' + kind, key);
 export const lookOf = (kind) => LOOKS.find((l) => l.key === lookKey(kind));
 // the colours the model takes (the classic one: the model's own, with the lamps it has always had)
-export function craftLook(kind) { const l = lookOf(kind); return l.pal ? { ...l.pal, ray: kind === 'heli' ? 0xffd24a : l.pal.glow } : { ...DEF[kind] }; }
+export function craftLook(kind) { const l = lookOf(kind); return l.pal ? { ...l.pal, ray: kind === 'ufo' ? l.pal.glow : 0xffd24a } : { ...DEF[kind] }; }
+// Zombie Air Raid's two aircraft: 'heli' (the gunship) or 'bomber'
+export const shipKey = () => (get('tt2_ship', 'heli') === 'bomber' ? 'bomber' : 'heli');
+export const setShip = (k) => put('tt2_ship', k);
 export const swatch = (l) => (l.pal ? 'linear-gradient(135deg,' + hex(l.pal.hull) + ' 0 45%,' + hex(l.pal.trim) + ' 45% 60%,' + hex(l.pal.glow) + ' 60%)' : 'linear-gradient(135deg,#b9c0c4 0 45%,#d94f2a 45% 60%,#7dff3a 60%)');
 
 // the horde's looks (Tornado Time's hordeSkinData.js: twelve of them). The town's zombies repainted as they turn (tt2air.js):
