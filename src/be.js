@@ -552,6 +552,11 @@ export class BeTheDisaster {
     const road = at < 0 ? '' : done ? '<div class="lvl">That was the last town. The whole road is in ruins: you are the disaster</div>' : opened ? '<div class="lvl">New town open: ' + PLACES[opened].name + '</div>' : nextKey && !nextOpen ? '<div class="xp">Score ' + goal.toLocaleString() + ' here to open ' + PLACES[nextKey].name + '</div>' : '';
     if (G.abd) lines.splice(2, 0, ['Beamed up', G.abd.toLocaleString()]);
     if (G.zom) lines.splice(2, 0, ['Zombies made', G.zom.toLocaleString()]);
+    if (this.tth) { // the tornado's own end screen (tt2ui.js): the result on the radar scope
+      this.tth.end({ win: this.score >= goal, rank, score: this.score, lines, delay: 1700, note: road.replace(/<[^>]+>/g, ''), next: nextOpen ? PLACES[nextKey].name : null, onNext: () => g.journey(nextKey), onAgain: () => this.start(),
+        sub: (r.best ? 'New best!' : 'Best ' + best.toLocaleString()) + ' · +' + r.xp.toLocaleString() + ' XP' + (r.levelUp ? ' · Level ' + r.level + '!' : '') });
+      return;
+    }
     g.endScreen(this.end, '<h2>' + BE[this.kind].name + '</h2><div>Rank ' + rank + (r.best ? ' · new best!' : ' · best ' + best.toLocaleString()) + '</div>' +
       '<div class="stars" style="letter-spacing:0">' + rank + '</div>' +
       '<div class="score">Score ' + this.score.toLocaleString() + '</div>' +

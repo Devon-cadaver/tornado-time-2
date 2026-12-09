@@ -5,7 +5,8 @@
 // My Little Disaster's own HUD (its pills, bar, compass, minimap, news radio and toasts) is hidden while it shows.
 import { rankOf, K, MAX_S } from './tt2storm.js';
 import { PLACES, PATH, placeKey } from './places.js';
-import { STICK, soundRow } from './tt2.js';
+import { STICK, soundOn, musicOn, toggleSound, toggleMusic } from './tt2.js';
+import { radar, blip, rb, row, shield, howTo } from './tt2radar.js';
 import { openStation } from './radiobox.js';
 
 const CSS = `
@@ -54,13 +55,17 @@ body.tt2Round #zd-top,body.tt2Round #zd-bar,body.tt2Round #zd-minimap,body.tt2Ro
  #ta #taZoomIn{left:148px;font-size:20px}#ta #taZoomOut{left:188px;font-size:20px}#ta .skipHud{left:228px;font-size:13px}}
 @media (orientation:landscape) and (min-width:560px) and (max-height:520px){#ta #taMap{width:96px;height:96px}#ta #taPct{width:96px;bottom:calc(112px + env(safe-area-inset-bottom,0px));padding:2px 4px}#ta #taZoomIn{left:116px}#ta #taZoomOut{left:156px}#ta .skipHud{left:196px}}
 body.tt2Round #zd-paused{display:none!important}
-#taPaused{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,4,22,.78);font-family:system-ui,-apple-system,sans-serif}
-#taPaused[hidden]{display:none}
-#taPaused h1{margin:0 0 4px;font:900 44px/1 Impact,'Arial Black',sans-serif;letter-spacing:.06em;color:#7dff3a;text-shadow:0 4px 0 #5a2f80,0 0 20px #7dff3a88}
-#taPaused>button{min-width:220px;padding:12px 18px;border-radius:14px;border:3px solid #5a2f80;background:#ffd24a;color:#5a2f80;font:900 17px system-ui,sans-serif;cursor:pointer;touch-action:manipulation;box-shadow:0 0 12px #ffd24a88,0 5px 0 #3a1a5a}
-#taPaused>button.go{background:#7dff3a;font-size:20px;box-shadow:0 0 14px #7dff3a99,0 5px 0 #3a1a5a}
-#taPaused>button.menu{background:#24133f;color:#c9a6ff;border-color:#9a5fd6aa;box-shadow:0 5px 0 #0e0618}
-#taPaused>button:active{transform:translateY(3px)}`;
+#taPaused{z-index:40;gap:14px}#pRadar{--S:min(92vw,360px,calc(100vh - 190px))}
+#pRadar .rgo{font-size:clamp(14px,calc(var(--S)*.058),22px)}#pRadar .rblip b{font:400 calc(var(--S)*.075)/1.05 system-ui,sans-serif}#pRadar .rblip.off{opacity:.6;border-style:dashed}
+#taEnd{z-index:41;gap:9px}#eRadar{--S:min(92vw,360px,calc(100vh - 235px))}
+#eRadar .est{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:66%;text-align:center;font-size:clamp(9.5px,calc(var(--S)*.034),12.5px);line-height:1.3;padding:6px 8px;border-radius:14px;background:radial-gradient(ellipse at 50% 55%,#120c08e6 0 55%,#120c0800 100%)}
+#eRadar .est .rk{font:900 calc(var(--S)*.15)/.95 Impact,'Arial Black',sans-serif;color:#ffd24a;text-shadow:0 3px 0 #2a1708,0 0 16px #ffd24a66}
+#eRadar .est .rk small{display:block;font:900 calc(var(--S)*.03)/1.2 system-ui,sans-serif;letter-spacing:.14em;color:#d9c29a;text-shadow:none}
+#eRadar .est .sc{font:900 calc(var(--S)*.09)/1.1 Impact,'Arial Black',sans-serif;color:#7dff3a;text-shadow:0 2px 0 #2a1708;margin-bottom:2px}
+#eRadar .est .ln{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e8a33a33;padding:1px 2px}#eRadar .est .ln b{color:#ffd24a}
+#eRadar .rgo{--y:85%;width:56%;height:15%;border-radius:40px;font-size:clamp(13px,calc(var(--S)*.052),20px);letter-spacing:.04em}
+#taEnd .note{text-align:center;font-size:12.5px;color:#d9c29a;text-shadow:0 1px 3px #000;max-width:340px}#taEnd .note b{color:#7dff3a}
+@media (orientation:landscape) and (max-height:520px){#taPaused,#taEnd{flex-direction:row;gap:18px}#taPaused>h1,#taEnd>h1,#taEnd>.sub{display:none}#pRadar,#eRadar{--S:calc(100vh - 28px)}}`;
 
 const HTML = '<div class="top">' +
   '<div id="hudSize"><b id="taRank">F0</b><div id="taGrow"><div id="taGrowFill"></div>' + [1, 2, 3, 4, 5].map((f) => '<i class="tick" style="left:' + f * 20 + '%"><b>F' + f + '</b></i>').join('') + '</div><span id="taTime">2:00</span></div>' +
@@ -94,14 +99,16 @@ export class TTHud {
     $('taPause').addEventListener('click', () => this.pause(!this.g.paused));
     // Tornado Time's pause screen (My Little Disaster's, with its fight views and flying options, stays hidden): RESUME,
     // RESTART LEVEL, the radio station, sound and music, MAIN MENU
-    const ps = this.ps = document.createElement('div'); ps.id = 'taPaused'; ps.hidden = true;
-    ps.innerHTML = '<h1>PAUSED</h1><button type="button" class="go" data-g>▶ RESUME</button><button type="button" data-r>↺ RESTART LEVEL</button><button type="button" data-o>📻 RADIO STATION</button><button type="button" class="menu" data-m>MAIN MENU</button>';
-    ps.insertBefore(soundRow(this.g), ps.querySelector('[data-m]'));
-    for (const ev of ['pointerdown', 'pointerup', 'click', 'touchstart', 'wheel']) ps.addEventListener(ev, (e) => e.stopPropagation());
-    ps.querySelector('[data-g]').onclick = () => this.pause(false);
-    ps.querySelector('[data-r]').onclick = () => { this.pause(false); this.be.start(); };
-    ps.querySelector('[data-o]').onclick = () => { if (this.g.audio) openStation(this.g.audio.music); };
-    ps.querySelector('[data-m]').onclick = () => { location.href = location.pathname; };
+    const ps = this.ps = shield(document.createElement('div')); ps.id = 'taPaused'; ps.className = 't2m'; ps.hidden = true; ps.innerHTML = '<h1>PAUSED</h1>';
+    const pr = radar('pRadar'), go = document.createElement('button'); go.type = 'button'; go.className = 'rgo'; go.textContent = '▶ RESUME'; go.onclick = () => this.pause(false); pr.appendChild(go); ps.appendChild(pr);
+    const bl = (ic, tx, a, k, fn) => { const b = blip('<b>' + ic + '</b><span>' + tx + '</span>', a, k); b.onclick = () => fn(b); pr.appendChild(b); return b; };
+    let sure = 0; // RESTART wants a second tap: a round is not thrown away by a slip of the thumb
+    bl('↺', 'RESTART', 0, '#ffd24a', (b) => { if (performance.now() - sure < 2500) { sure = 0; b.lastChild.textContent = 'RESTART'; this.pause(false); this.be.start(); } else { sure = performance.now(); b.lastChild.textContent = 'SURE?'; setTimeout(() => { b.lastChild.textContent = 'RESTART'; }, 2500); } });
+    bl('📻', 'RADIO', 0.2, '#ff8a5a', () => { if (this.g.audio) openStation(this.g.audio.music); });
+    const bM = bl('🎵', 'MUSIC', 0.4, '#ffb347', () => { toggleMusic(this.g); this.psDraw(); }), bS = bl('🔊', 'SOUND', 0.6, '#ffb347', () => { toggleSound(this.g); this.psDraw(); });
+    bl('❓', 'HOW TO', 0.8, '#9ad65a', howTo);
+    this.psDraw = () => { const so = soundOn(this.g), mo = musicOn(this.g); bS.firstChild.textContent = so ? '🔊' : '🔇'; bS.classList.toggle('off', !so); bM.classList.toggle('off', !mo); };
+    ps.appendChild(row(rb('🏠', 'MAIN MENU', '#e8a33a', () => { location.href = location.pathname; })));
     document.body.appendChild(ps);
     // the mini map: tap it and the storm heads there
     this.map = $('taMap'); this.mctx = this.map.getContext('2d');
@@ -122,7 +129,23 @@ export class TTHud {
     this.bannerT = 0; this.cache = {};
     if (be.hits) be.hits.say = (text) => this.banner(String(text).toUpperCase()); // the big moments in Tornado Time's banner, not across the middle of the screen
   }
-  pause(on) { this.g.setPaused(on); this.ps.hidden = !on; const r = this.ps.querySelector('.tt2snd'); if (r && r.redraw) r.redraw(); }
+  pause(on) { this.g.setPaused(on); this.ps.hidden = !on; this.psDraw(); }
+  // the end of a round, Tornado Time's way: the result on the scope, the one green button under it (the next town if it is
+  // open, or again), the small round buttons below. o: { win, rank, score, sub, lines, note, next, onNext, onAgain, delay }
+  end(o) {
+    this.endHide(); const E = this.ee = shield(document.createElement('div')); E.id = 'taEnd'; E.className = 't2m'; E.hidden = true;
+    E.innerHTML = '<h1>' + (o.win ? 'TOWN <i>WRECKED!</i>' : 'TIME <i>IS UP!</i>') + '</h1><div class="sub">' + o.sub + '</div>';
+    const r = radar('eRadar'), st = document.createElement('div'); st.className = 'est';
+    st.innerHTML = '<div class="rk"><small>RANK</small>' + o.rank + '</div><div class="sc">' + o.score.toLocaleString() + '</div>' + o.lines.slice(0, 5).map((l) => '<div class="ln"><span>' + l[0] + '</span><b>' + l[1] + '</b></div>').join('');
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'rgo'; go.textContent = o.next ? 'NEXT TOWN ▶' : '↺ PLAY AGAIN'; go.onclick = () => { this.endHide(); (o.next ? o.onNext : o.onAgain)(); };
+    r.append(st, go); E.appendChild(r);
+    if (o.note) { const n = document.createElement('div'); n.className = 'note'; n.innerHTML = o.note; E.appendChild(n); }
+    const bs = []; if (o.next) bs.push(rb('↺', 'AGAIN', '#ffd24a', () => { this.endHide(); o.onAgain(); }));
+    bs.push(rb('🗺️', 'TOWNS', '#e8a33a', () => { location.href = location.pathname; }), rb('📻', 'RADIO', '#ff8a5a', () => { if (this.g.audio) openStation(this.g.audio.music); }));
+    E.appendChild(row(...bs)); document.body.appendChild(E);
+    this.endT = setTimeout(() => { if (this.ee === E) E.hidden = false; }, o.delay || 0);
+  }
+  endHide() { clearTimeout(this.endT); if (this.ee) { this.ee.remove(); this.ee = null; } }
   setZoom(z) { this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)); try { localStorage.setItem('tt2_zoom', String(this.zoom)); } catch (e) { /* no storage */ } }
   banner(text, t = 2.2) { const b = $('taBanner'); if (!b) return; b.textContent = text; b.style.opacity = 1; this.bannerT = t; }
   show(on) { this.el.hidden = !on; }
@@ -134,7 +157,7 @@ export class TTHud {
   // a new round: the target chips, the town's name, the map's picture of the town
   reset() {
     const be = this.be, c = this.g.city, B = c.bounds, T = be.targets.list;
-    this.cx = (B.x0 + B.x1) / 2; this.cz = (B.z0 + B.z1) / 2; this.cache = {}; this.rankShown = -1; this.baseN = -1; this.show(true);
+    this.cx = (B.x0 + B.x1) / 2; this.cz = (B.z0 + B.z1) / 2; this.cache = {}; this.rankShown = -1; this.baseN = -1; this.endHide(); this.show(true);
     this.tg = T.map((p) => ({ p, f: this.needF(c.buildings[p.k].top - c.buildings[p.k].baseY), icon: iconOf(p.name) }));
     $('taPois').innerHTML = this.tg.map((t, i) => '<span class="poiChip" data-i="' + i + '"><em>' + t.icon + '</em><b>F' + t.f + '</b><i></i></span>').join('');
     for (const ch of $('taPois').children) ch.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.goTo(this.tg[+ch.dataset.i]); });
@@ -191,6 +214,6 @@ export class TTHud {
   }
   dispose() {
     const cv = this.g.renderer.domElement; cv.removeEventListener('touchstart', this.onTS); cv.removeEventListener('touchmove', this.onTM); removeEventListener('touchend', this.onTE); cv.removeEventListener('wheel', this.onWheel);
-    this.el.remove(); this.ps.remove(); document.body.classList.remove('tt2Round');
+    this.el.remove(); this.ps.remove(); this.endHide(); document.body.classList.remove('tt2Round');
   }
 }

@@ -1,64 +1,65 @@
-// Tornado Time 2: the start screen. Tornado Time's look (lime, purple, gold) over the town, which is already built behind it.
-// PLAY starts the tornado here; the towns are the levels, in the order of the road (places.js PATH), each opening when the one
-// before it is wrecked; the radio station opens over it. Everything else My Little Disaster had (the globe, the other modes) is gone.
+// Tornado Time 2: the start screen. Tornado Time's radar menu (PLAY in the middle of the scope, the towns round it, round
+// choices under it) in this town's look (tt2radar.js), over the town, which is already built behind it. The towns are the
+// levels, in the order of the road (places.js PATH), six to a page, each opening when the one before it is wrecked.
 import { PLACES, PATH, placeKey, travel } from './places.js';
 import { openStation } from './radiobox.js';
 import { SKINS, skinKey, setSkin } from './tt2skins.js';
+import { radar, blip, rb, row, shield, howTo } from './tt2radar.js';
 export const STICK = { on: false, x: 0, y: 0, m: 0, moved: 0 }; // the joystick: pushed which way on the screen (x right, y down) and how far (0 to 1)
 const CSS = `
-#tt2{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;overflow-y:auto;
-  background:radial-gradient(circle at 50% 30%,rgba(40,20,70,.55),rgba(10,6,22,.88));color:#fff;font:700 14px/1.2 system-ui,-apple-system,sans-serif;touch-action:pan-y}
-#tt2[hidden]{display:none}
-#zd-globe,#zd-pause,#zd-compass{display:none!important}
-#tt2 h1{margin:0;text-align:center;font:900 clamp(40px,13vw,64px)/.9 Impact,'Arial Black',sans-serif;letter-spacing:.03em;color:#7dff3a;text-shadow:0 4px 0 #5a2f80,0 0 24px #7dff3a88}
-#tt2 h1 i{display:block;font-style:normal;color:#ffd24a;font-size:.55em;text-shadow:0 3px 0 #5a2f80,0 0 18px #ffd24a88}
-#tt2 .sub{margin-top:-4px;text-align:center;color:#e6d8ff;font-weight:700;font-size:13px}
-#tt2 button{font:900 15px system-ui,sans-serif;cursor:pointer;touch-action:manipulation;border-radius:14px;border:3px solid #5a2f80;color:#5a2f80;padding:10px 14px}
-#tt2 .play{font:900 28px Impact,'Arial Black',sans-serif;letter-spacing:.1em;padding:14px 56px;background:#7dff3a;box-shadow:0 0 18px #7dff3a99,0 5px 0 #3a1a5a;animation:tt2Beat 1.4s ease-in-out infinite}
-#tt2 .play:active,#tt2 .radio:active{transform:translateY(3px)}
-@keyframes tt2Beat{50%{transform:scale(1.05)}}
-#tt2 .radio{background:#ffd24a;box-shadow:0 0 12px #ffd24a88,0 4px 0 #3a1a5a}
-#tt2 .lab{font-size:12px;letter-spacing:.08em;color:#c9a6ff}
-#tt2 .lv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(92vw,420px)}
-#tt2 .lv button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;min-width:0;font-size:10px;line-height:1.1;background:#c9a6ff;border-width:2px;border-radius:10px;box-shadow:0 3px 0 #3a1a5a}
-#tt2 .lv button b{font-size:17px;color:#2a1038}
-#tt2 .lv button.on{background:#7dff3a;outline:3px solid #ffd24a}
-#tt2 .sk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(92vw,420px)}#tt2 .sk button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0;font-size:10px;background:#ffd24a;border-width:2px;border-radius:10px;box-shadow:0 3px 0 #3a1a5a}#tt2 .sk button b{font-size:20px}#tt2 .sk button.on{background:#7dff3a;outline:3px solid #fff}
-#tt2 .lv button:disabled{opacity:.4;box-shadow:none}`;
-// SOUND and MUSIC, on or off with one tap each, as on Tornado Time's start and pause screens
-const SND_CSS = '.tt2snd{display:flex;gap:8px;justify-content:center}.tt2snd button{font:900 13px system-ui,sans-serif!important;padding:8px 12px!important;border-radius:10px!important;border:2px solid #9a5fd6aa!important;background:#24133f!important;color:#c9a6ff!important;box-shadow:0 4px 0 #0e0618!important;cursor:pointer;touch-action:manipulation}.tt2snd button.on{color:#7dff3a!important;border-color:#7dff3a!important}';
-export function soundRow(game) {
-  if (!document.getElementById('tt2snd-css')) { const st = document.createElement('style'); st.id = 'tt2snd-css'; st.textContent = SND_CSS; document.head.appendChild(st); }
-  const row = document.createElement('div'); row.className = 'tt2snd';
-  row.innerHTML = '<button type="button" data-s></button><button type="button" data-m></button>';
-  const bs = row.querySelector('[data-s]'), bm = row.querySelector('[data-m]');
-  const draw = () => { const A = game.audio; const s = A && A.level > 0, m = A && A.music && A.music.level > 0; bs.textContent = (s ? '\u{1F50A}' : '\u{1F507}') + ' SOUND: ' + (s ? 'ON' : 'OFF'); bm.textContent = '\u{1F3B5} MUSIC: ' + (m ? 'ON' : 'OFF'); bs.classList.toggle('on', !!s); bm.classList.toggle('on', !!m); };
-  for (const ev of ['pointerdown', 'pointerup', 'touchstart']) row.addEventListener(ev, (e) => e.stopPropagation());
-  bs.onclick = (e) => { e.stopPropagation(); const A = game.audio; if (!A) return; const lv = A.level > 0 ? 0 : 2; A.level = lv; A.muted = lv === 0; try { localStorage.setItem('zday_sound2', String(lv)); } catch (er) { /* no storage */ }
-    if (A.ctx) { A.master.gain.setTargetAtTime([0, 0.2, 0.38, 0.6][lv], A.ctx.currentTime, 0.05); if (lv) A.ctx.resume(); } else A.unlock(); draw(); };
-  bm.onclick = (e) => { e.stopPropagation(); const A = game.audio; if (!A || !A.music) return; A.music.setLevel(A.music.level > 0 ? 0 : 2); draw(); };
-  row.redraw = draw; draw(); return row;
+#tt2{z-index:60}
+#zd-globe,#zd-pause,#zd-compass,body:not(.tt2Play) #zd-minimap{display:none!important}
+#sRadar{--S:min(92vw,350px,calc(100vh - 318px))}
+#sRadar .pg{position:absolute;top:50%;width:13%;height:13%;margin:0;padding:0;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #e8a33a;background:#1a120cf2;color:#ffd24a;font:900 calc(var(--S)*.05)/1 system-ui,sans-serif;display:grid;place-content:center}
+#sRadar .pg.l{left:22%}#sRadar .pg.r{left:78%}#sRadar .pg:disabled{opacity:.25}
+@media (orientation:landscape) and (max-height:520px){#tt2{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto auto;column-gap:22px;align-content:center;justify-content:center;align-items:center}#tt2[hidden]{display:none}#tt2>h1,#tt2>.sub{grid-column:2}#sRadar{--S:calc(100vh - 28px);grid-column:1;grid-row:1 / 5}#tt2>.ropts,#tt2>.rrow{grid-column:2}}`;
+// SOUND and MUSIC, on or off with one tap each, as on Tornado Time's start and pause screens (game.audio is read when asked:
+// it does not exist yet when the menus are built)
+export const soundOn = (game) => { const A = game.audio; return !!(A && A.level > 0); };
+export const musicOn = (game) => { const A = game.audio; return !!(A && A.music && A.music.level > 0); };
+export function toggleSound(game) { const A = game.audio; if (!A) return; const lv = A.level > 0 ? 0 : 2; A.level = lv; A.muted = lv === 0; try { localStorage.setItem('zday_sound2', String(lv)); } catch (er) { /* no storage */ }
+  if (A.ctx) { A.master.gain.setTargetAtTime([0, 0.2, 0.38, 0.6][lv], A.ctx.currentTime, 0.05); if (lv) A.ctx.resume(); } else A.unlock(); }
+export function toggleMusic(game) { const A = game.audio; if (!A || !A.music) return; A.music.setLevel(A.music.level > 0 ? 0 : 2); }
+// the two as small round buttons; .redraw() shows how they stand now
+export function soundBtns(game) {
+  const bs = rb('', 'SOUND', '#ffb347', () => { toggleSound(game); draw(); }), bm = rb('', 'MUSIC', '#ff8a5a', () => { toggleMusic(game); draw(); });
+  const draw = () => { const s = soundOn(game), m = musicOn(game); bs.set(s ? '🔊' : '🔇', s); bm.set('🎵', m); };
+  draw(); return { bs, bm, redraw: draw };
 }
 let el = null;
+let page = -1;
 export function showStart(game) {
   if (!el) {
     stickPicture();
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    el = document.createElement('div'); el.id = 'tt2'; document.body.appendChild(el);
-    for (const ev of ['pointerdown', 'pointerup', 'click', 'touchstart', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
+    el = shield(document.createElement('div')); el.id = 'tt2'; el.className = 't2m'; document.body.appendChild(el);
   }
-  const here = placeKey(), reach = game.profile.reach('be');
-  el.innerHTML = '<h1>TORNADO<i>TIME 2</i></h1><div class="sub">Steer the storm. Wreck the town. Grow.</div>' +
-    '<button type="button" class="play">PLAY</button>' +
-    '<div class="lab">LEVELS: WRECK A TOWN TO OPEN THE NEXT</div><div class="lv">' +
-    PATH.map((k, i) => '<button type="button" data-k="' + k + '"' + (k === here ? ' class="on"' : '') + (i > reach ? ' disabled' : '') + '><b>' + (i > reach ? '\u{1F512}' : i + 1) + '</b>' + PLACES[k].name + '</button>').join('') +
-    '</div><div class="lab">YOUR STORM</div><div class="sk">' + Object.keys(SKINS).map((k) => '<button type="button" data-s="' + k + '"' + (k === skinKey() ? ' class="on"' : '') + '><b>' + SKINS[k].icon + '</b>' + SKINS[k].name + '</button>').join('') + '</div><button type="button" class="radio">\u{1F4FB} RADIO STATION</button>';
-  el.insertBefore(soundRow(game), el.querySelector('.lab'));
+  const here = placeKey(), at = Math.max(0, PATH.indexOf(here)), reach = game.profile.reach('be'), pages = Math.ceil(PATH.length / 6);
+  if (page < 0) page = Math.floor(at / 6);
+  const play = () => { el.hidden = true; game.controls.enabled = true; document.body.classList.add('tt2Play'); game.startMode('be', 'tornado'); };
+  el.innerHTML = '<h1>TORNADO <i>TIME 2</i></h1><div class="sub">You are the storm. Wreck the town!</div>';
+  const r = radar('sRadar'); el.appendChild(r);
+  // the towns on the scope: this page's six (the town you are in is gold; a wrecked one has its star; the ones ahead are locked)
+  const draw = () => {
+    for (const o of r.querySelectorAll('.rblip,.pg')) o.remove();
+    const ks = PATH.slice(page * 6, page * 6 + 6);
+    ks.forEach((k, j) => { const i = page * 6 + j, lock = i > reach, b = blip('<b>' + (lock ? '🔒' : i + 1) + '</b><span>' + PLACES[k].name + '</span>' + (game.profile.beaten(k) ? '<em>★</em>' : ''), j / 6, lock ? null : '#e8a33a');
+      if (k === here) b.classList.add('on'); b.disabled = lock; b.onclick = () => { if (k === here) play(); else travel(k, 'be', { kind: 'tornado' }); }; r.appendChild(b); });
+    if (pages > 1) { const L = document.createElement('button'), R = document.createElement('button'); L.type = R.type = 'button'; L.className = 'pg l'; R.className = 'pg r'; L.textContent = '◀'; R.textContent = '▶'; L.disabled = page === 0; R.disabled = page === pages - 1;
+      L.onclick = () => { page--; draw(); }; R.onclick = () => { page++; draw(); }; r.append(L, R); }
+  };
+  const go = document.createElement('button'); go.type = 'button'; go.className = 'rgo play'; go.textContent = 'PLAY'; go.onclick = play; r.appendChild(go); draw();
+  // the round choices under it: your storm (a tap takes the next one), the radio station
+  const opts = document.createElement('div'); opts.className = 'ropts';
+  const mk = (k, title) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'oblip'; b.innerHTML = '<span class="oi"></span><b>' + title + '</b><small></small>'; b.style.setProperty('--k', k); opts.appendChild(b); return b; };
+  const bSk = mk('#ffd24a', 'STORM'), bRa = mk('#ff8a5a', 'RADIO'), bHow = mk('#9ad65a', 'HOW TO');
+  const skin = () => { const S = SKINS[skinKey()]; bSk.firstChild.textContent = S.icon; bSk.lastChild.textContent = S.name.toUpperCase(); };
+  bSk.onclick = () => { const ks = Object.keys(SKINS); setSkin(ks[(ks.indexOf(skinKey()) + 1) % ks.length]); skin(); }; skin();
+  bRa.firstChild.textContent = '📻'; bRa.lastChild.textContent = 'STATION'; bRa.onclick = () => { if (game.audio) openStation(game.audio.music); };
+  bHow.firstChild.textContent = '❓'; bHow.lastChild.textContent = 'PLAY'; bHow.onclick = howTo;
+  el.appendChild(opts);
+  const S = soundBtns(game); el.appendChild(row(S.bs, S.bm));
   el.hidden = false; game.controls.enabled = false;
-  el.querySelector('.play').onclick = () => { el.hidden = true; game.controls.enabled = true; document.body.classList.add('tt2Play'); game.startMode('be', 'tornado'); };
-  el.querySelector('.radio').onclick = () => { if (game.audio) openStation(game.audio.music); };
-  for (const b of el.querySelectorAll('.sk button')) b.onclick = () => { setSkin(b.dataset.s); for (const o of el.querySelectorAll('.sk button')) o.classList.toggle('on', o === b); };
-  for (const b of el.querySelectorAll('.lv button')) b.onclick = () => { const k = b.dataset.k; if (k === here) el.querySelector('.play').onclick(); else travel(k, 'be', { kind: 'tornado' }); };
 }
 // the joystick's picture: a ring where the finger lands and a knob that follows it (the steering itself is in be.js TornadoCtl)
 export function stickPicture() {

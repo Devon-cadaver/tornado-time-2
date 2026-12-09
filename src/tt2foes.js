@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { Twister } from './twister.js';
 import { CURVE } from './curve.js';
-import { buildVehicle } from './vehicles.js';
+import { makePlane, makeChaser, makeTank } from './tt2units.js';
 import { S0, K, visOf } from './tt2storm.js';
+import { sfx } from './audio.js';
 // Tornado Time's rogue twister (src/ally/foes.js ROGUE)
 const ROGUE = { layers: [0x16061e, 0x5a1a8a, 0xff3ad0], op: [0.9, 0.55, 0.3], cloud: 0x140818, dust: 0x3a1a4a, junk: [0x1a1020, 0x8a2ab0, 0xff3ad0, 0x2a2a30], bolts: [0xff3ad0, 0xff8af0], boltGlow: 0xff2ac0, lights: [0xff3ad0, 0xb03aff, 0xffffff], glow: true };
 
@@ -15,21 +16,6 @@ const L = (c) => new THREE.MeshLambertMaterial({ color: c });
 const M = { white: L(0xf2f2f2), orange: L(0xf07a28), dark: L(0x2a2e33), glass: L(0x5a86a8), steel: L(0x8a9096), dsteel: L(0x4a5056), tire: L(0x1a1a1c), olive: L(0x4a5a32), light: L(0x5e6e40), black: L(0x1c2018) };
 M.lamp = new THREE.MeshBasicMaterial({ color: 0xfff2c0 }); M.spray = new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.8, depthWrite: false }); M.shell = new THREE.MeshBasicMaterial({ color: 0xffc060 });
 const part = (par, mat, sx, sy, sz, x, y, z, geo = BX) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); par.add(m); return m; };
-
-// the enemies are the town's own vehicles (vehicles.js: the same kit, colours and shading as its cars and trucks, so they look
-// like they belong in it), made bigger so they read from up where the storm is watched. The town's vehicles face +x; these face +z
-function zv(id, s) { const g = new THREE.Group(), v = buildVehicle(id); v.rotation.y = -Math.PI / 2; v.scale.setScalar(s); v.traverse((m) => { if (m.isMesh) m.castShadow = true; }); g.add(v); return g; }
-function makePlane() { // the cloud seeder, wingspan about 34
-  const g = zv('seeder_plane', 4); g.userData.props = []; return g;
-}
-function makeChaser() { // the storm chaser's truck, with its camera flash
-  const g = zv('storm_chaser', 2.2), mast = new THREE.Group(); mast.position.set(0, 8, -1); g.add(mast); g.userData.mast = mast;
-  const fm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  g.userData.flash = part(g, fm, 3.3, 3.3, 3.3, 0, 6, 2.5, SP); g.userData.fm = fm; return g;
-}
-function makeTank() { // the army's tank (the town's Abrams); its gun fires from the turret (tur: where the shell leaves)
-  const g = zv('abrams', 1.4), tur = new THREE.Group(); tur.position.set(0, 3.6, 0); tur.scale.setScalar(6); g.add(tur); g.userData.tur = tur; return g;
-}
 
 const CSS = `.tt2foe{position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:none;font:700 11px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;will-change:transform;text-align:center;white-space:nowrap}
 .tt2foe .i{font-size:20px;line-height:1}.tt2foe .a{position:absolute;left:50%;top:50%;width:0;height:0;font-size:13px;color:#ffd24a}.tt2foe .a b{position:absolute;left:-6px;top:-8px;font-weight:700}
@@ -54,7 +40,7 @@ export class Foes {
   pts(n, x, y, z, label) { this.be.extra += n; this.be.hits.pop(x, y, z, label + ' +' + n); } // score, and the number floats up where it happened
   grow(m) { this.P.grow(m); const c = this.ctl; if (c) c.boostT = Math.max(c.boostT || 0, 2.2); } // feeding on an enemy: bigger, and a short speed boost
   shrink(m, x, z) { this.P.grow(-m); if (this.popT <= 0) { this.popT = 0.6; this.be.hits.pop(x ?? this.P.x, 40, z ?? this.P.z, '-SIZE', 'car'); } }
-  boom(x, y, z, s = 1) { const f = this.D.ctx.fire; f.burst(x, y, z, 12, 5 * s); f.burst(x + 3 * s, y, z - 2 * s, 8, 4 * s); f.dustCloud(x, z, 7 * s, 12 * s); this.D.shake(0.35 * s); }
+  boom(x, y, z, s = 1) { sfx(s > 1.4 ? 'boomBig' : 'boom', x, y, z, { gain: Math.min(1, 0.6 + s * 0.3) }); const f = this.D.ctx.fire; f.burst(x, y, z, 12, 5 * s); f.burst(x + 3 * s, y, z - 2 * s, 8, 4 * s); f.dustCloud(x, z, 7 * s, 12 * s); this.D.shake(0.35 * s); }
   scr(x, y, z) { // the screen point of a world point, bent the way the world is
     const c = this.g.camera, r = { left: 0, top: 0, width: innerWidth, height: innerHeight }, /* (the canvas fills the window: no layout read for every enemy every frame) */ t = CURVE.c.value, v = this.v;
     v.set(x, y - CURVE.k.value * ((x - t.x) ** 2 + (z - t.y) ** 2), z).project(c);
@@ -92,7 +78,7 @@ export class Foes {
   face(v, tx, tz, dt) { const want = Math.atan2(tx - v.x, tz - v.z); let d = want - v.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); v.g.rotation.y += d * Math.min(1, dt * 3); }
 
   // ---------- being pulled into the storm: a spiral up the funnel, then a bang
-  pull(g, onDone) { const P = this.P; this.pulled.push({ g, t: 0, a: Math.atan2(g.position.z - P.z, g.position.x - P.x), r: Math.max(6, Math.hypot(g.position.x - P.x, g.position.z - P.z)), y0: g.position.y, s0: g.scale.x, onDone }); }
+  pull(g, onDone) { const P = this.P; sfx('whoomph', g.position.x, g.position.y, g.position.z); this.pulled.push({ g, t: 0, a: Math.atan2(g.position.z - P.z, g.position.x - P.x), r: Math.max(6, Math.hypot(g.position.x - P.x, g.position.z - P.z)), y0: g.position.y, s0: g.scale.x, onDone }); }
   updatePulled(dt) {
     const P = this.P;
     for (let i = this.pulled.length - 1; i >= 0; i--) {
@@ -110,7 +96,7 @@ export class Foes {
     this.toast('CLOUD SEEDER!');
   }
   killPlane(pl) { this.scene.remove(pl.g, pl.zone); pl.zone.material.dispose(); this.unmark(pl.arrow); const i = this.planes.indexOf(pl); if (i >= 0) this.planes.splice(i, 1); }
-  spray(pl) { const d = this.drops.find((m) => m.userData.life <= 0); if (!d) return; const sx = Math.random() < 0.5 ? -1.5 : 1.5; pl.g.localToWorld(d.position.set(sx, -0.1, 0)); d.userData.life = 2; d.userData.vy = -rnd(30, 45); d.visible = true; d.scale.setScalar(2.5); }
+  spray(pl) { const d = this.drops.find((m) => m.userData.life <= 0); if (!d) return; const sx = (Math.random() < 0.5 ? -1 : 1) * pl.g.userData.rackX; pl.g.localToWorld(d.position.set(sx, -1, 0)); d.userData.life = 2; d.userData.vy = -rnd(30, 45); d.visible = true; d.scale.setScalar(2.5); }
   zapPlane(pl) {
     if (pl.crash) return; this.D.strike(pl.g.position.x, pl.g.position.z, { from: pl.g.position.y + 20 });
     pl.crash = { vy: 4, roll: (Math.random() < 0.5 ? -1 : 1) * rnd(5, 8), smoke: 0, rz: 0 }; pl.spraying = false; pl.zone.visible = false; this.unmark(pl.arrow); pl.arrow = null;
@@ -197,13 +183,13 @@ export class Foes {
     }
     for (let i = this.shots.length - 1; i >= 0; i--) { // shells fly at the storm and shrink it a little
       const s = this.shots[i]; s.life -= dt; s.m.position.addScaledVector(s.vel, dt); s.vel.y -= 14 * dt;
-      if (s.life <= 0) { const q = s.m.position; this.D.ctx.fire.burst(q.x, q.y, q.z, 5, 3); if (Math.hypot(q.x - P.x, q.z - P.z) < P.reach * 2.5) this.shrink(22, q.x, q.z); this.scene.remove(s.m); this.shots.splice(i, 1); }
+      if (s.life <= 0) { const q = s.m.position; this.D.ctx.fire.burst(q.x, q.y, q.z, 5, 3); sfx('boom', q.x, q.y, q.z, { gain: 0.5, rate: 1.3 }); if (Math.hypot(q.x - P.x, q.z - P.z) < P.reach * 2.5) this.shrink(22, q.x, q.z); this.scene.remove(s.m); this.shots.splice(i, 1); }
     }
   }
   fire(t) {
-    const P = this.P, tur = t.g.userData.tur, m = new THREE.Mesh(SP, M.shell), from = new THREE.Vector3(); tur.updateWorldMatrix(true, false); tur.localToWorld(from.set(0, 0, 1.4)); m.scale.setScalar(1.6); m.position.copy(from); this.scene.add(m);
+    const P = this.P, tur = t.g.userData.tur, m = new THREE.Mesh(SP, M.shell), from = new THREE.Vector3(); t.g.userData.muzzle.getWorldPosition(from); m.scale.setScalar(1.6); m.position.copy(from); this.scene.add(m);
     const to = new THREE.Vector3(P.x + rnd(-6, 6), rnd(6, P.H * 0.3), P.z + rnd(-6, 6)), T = from.distanceTo(to) / 90, vel = to.clone().sub(from).divideScalar(T); vel.y += 7 * T; // a gentle arc
-    this.shots.push({ m, vel, life: T }); this.D.ctx.fire.burst(from.x, from.y, from.z, 3, 2);
+    this.shots.push({ m, vel, life: T }); this.D.ctx.fire.burst(from.x, from.y, from.z, 3, 2); sfx('rifle', from.x, from.y, from.z, { gain: 1, rate: 0.55 });
   }
 
   // ---------- the rival twister
