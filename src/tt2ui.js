@@ -57,7 +57,7 @@ body.tt2Round #zd-top,body.tt2Round #zd-bar,body.tt2Round #zd-minimap,body.tt2Ro
 body.tt2Round #zd-paused{display:none!important}
 #taPaused{z-index:40;gap:14px}#pRadar{--S:min(92vw,360px,calc(100vh - 190px))}
 #pRadar .rgo{font-size:clamp(14px,calc(var(--S)*.058),22px)}#pRadar .rblip b{font:400 calc(var(--S)*.075)/1.05 system-ui,sans-serif}#pRadar .rblip.off{opacity:.6;border-style:dashed}
-#taEnd{z-index:41;gap:9px}#eRadar{--S:min(92vw,360px,calc(100vh - 235px))}
+#taEnd{z-index:41;gap:9px}#taEnd h1.bad{color:#ff5a3a;text-shadow:0 3px 0 #2a1708,0 0 18px #ff5a3a66}#eRadar{--S:min(92vw,360px,calc(100vh - 235px))}
 #eRadar .est{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:66%;text-align:center;font-size:clamp(9.5px,calc(var(--S)*.034),12.5px);line-height:1.3;padding:6px 8px;border-radius:14px;background:radial-gradient(ellipse at 50% 55%,#120c08e6 0 55%,#120c0800 100%)}
 #eRadar .est .rk{font:900 calc(var(--S)*.15)/.95 Impact,'Arial Black',sans-serif;color:#ffd24a;text-shadow:0 3px 0 #2a1708,0 0 16px #ffd24a66}
 #eRadar .est .rk small{display:block;font:900 calc(var(--S)*.03)/1.2 system-ui,sans-serif;letter-spacing:.14em;color:#d9c29a;text-shadow:none}
@@ -134,13 +134,13 @@ export class TTHud {
   // open, or again), the small round buttons below. o: { win, rank, score, sub, lines, note, next, onNext, onAgain, delay }
   end(o) {
     this.endHide(); const E = this.ee = shield(document.createElement('div')); E.id = 'taEnd'; E.className = 't2m'; E.hidden = true;
-    E.innerHTML = '<h1>' + (o.win ? 'TOWN <i>WRECKED!</i>' : 'TIME <i>IS UP!</i>') + '</h1><div class="sub">' + o.sub + '</div>';
+    E.innerHTML = '<h1' + (o.bad ? ' class="bad"' : '') + '>' + (o.title || (o.win ? 'TOWN <i>WRECKED!</i>' : 'TIME <i>IS UP!</i>')) + '</h1><div class="sub">' + o.sub + '</div>';
     const r = radar('eRadar'), st = document.createElement('div'); st.className = 'est';
     st.innerHTML = '<div class="rk"><small>RANK</small>' + o.rank + '</div><div class="sc">' + o.score.toLocaleString() + '</div>' + o.lines.slice(0, 5).map((l) => '<div class="ln"><span>' + l[0] + '</span><b>' + l[1] + '</b></div>').join('');
-    const go = document.createElement('button'); go.type = 'button'; go.className = 'rgo'; go.textContent = o.next ? 'NEXT TOWN ▶' : '↺ PLAY AGAIN'; go.onclick = () => { this.endHide(); (o.next ? o.onNext : o.onAgain)(); };
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'rgo'; const fwd = o.win && o.next; /* (a lost round: try again is the big button, the next town, if it is open, a small one) */ go.textContent = fwd ? 'NEXT TOWN ▶' : o.win ? '↺ PLAY AGAIN' : '↺ TRY AGAIN'; go.onclick = () => { this.endHide(); (fwd ? o.onNext : o.onAgain)(); };
     r.append(st, go); E.appendChild(r);
     if (o.note) { const n = document.createElement('div'); n.className = 'note'; n.innerHTML = o.note; E.appendChild(n); }
-    const bs = []; if (o.next) bs.push(rb('↺', 'AGAIN', '#ffd24a', () => { this.endHide(); o.onAgain(); }));
+    const bs = []; if (fwd) bs.push(rb('↺', 'AGAIN', '#ffd24a', () => { this.endHide(); o.onAgain(); })); else if (o.next) bs.push(rb('▶', 'NEXT TOWN', '#9ad65a', () => { this.endHide(); o.onNext(); }));
     bs.push(rb('🗺️', 'TOWNS', '#e8a33a', () => { location.href = location.pathname; }), rb('📻', 'RADIO', '#ff8a5a', () => { if (this.g.audio) openStation(this.g.audio.music); }));
     E.appendChild(row(...bs)); document.body.appendChild(E);
     this.endT = setTimeout(() => { if (this.ee === E) E.hidden = false; }, o.delay || 0);
@@ -158,14 +158,14 @@ export class TTHud {
   reset() {
     const be = this.be, c = this.g.city, B = c.bounds, T = be.targets.list;
     this.cx = (B.x0 + B.x1) / 2; this.cz = (B.z0 + B.z1) / 2; this.cache = {}; this.rankShown = -1; this.baseN = -1; this.endHide(); this.show(true);
-    this.tg = T.map((p) => ({ p, f: this.needF(c.buildings[p.k].top - c.buildings[p.k].baseY), icon: iconOf(p.name) }));
+    this.tg = T.map((p) => { const h = c.buildings[p.k].top - c.buildings[p.k].baseY; return { p, h, f: this.needF(h), icon: iconOf(p.name) }; });
     $('taPois').innerHTML = this.tg.map((t, i) => '<span class="poiChip" data-i="' + i + '"><em>' + t.icon + '</em><b>F' + t.f + '</b><i></i></span>').join('');
     for (const ch of $('taPois').children) ch.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.goTo(this.tg[+ch.dataset.i]); });
     const here = placeKey(), at = PATH.indexOf(here); $('taLevel').textContent = (at >= 0 ? 'L' + (at + 1) + ' · ' : '') + (PLACES[here] ? PLACES[here].name : '');
   }
   goTo(t) {
     const c = this.be.ctl; if (!t || t.p.done || !c || this.be.ended) return;
-    const ok = rankOf(c.shown) >= t.f; this.banner(ok ? '➤ ' + t.icon + ' ' + t.p.name.toUpperCase() : t.icon + ' ' + t.p.name.toUpperCase() + ' NEEDS F' + t.f);
+    const ok = t.h <= c.tw.maxH; this.banner(ok ? '➤ ' + t.icon + ' ' + t.p.name.toUpperCase() : t.icon + ' ' + t.p.name.toUpperCase() + (rankOf(c.shown) >= t.f ? ' NEEDS A BIT MORE SIZE' : ' NEEDS F' + t.f));
     if (ok) c.moveTo = [t.p.x, t.p.z];
   }
   set(id, v) { if (this.cache[id] !== v) { this.cache[id] = v; $(id).textContent = v; } }
@@ -180,11 +180,11 @@ export class TTHud {
     this.set('taScore', Math.round(be.shown).toLocaleString());
     const H = be.hits; this.set('taCombo', H && H.mult > 1 ? 'x' + H.mult + ' COMBO' : '');
     const n = this.tg.filter((t) => t.p.done).length; this.set('taTargets', n + '/' + this.tg.length);
-    if (this.cache.tOk !== (n === this.tg.length)) { this.cache.tOk = n === this.tg.length; $('taTargets').classList.toggle('ok', this.cache.tOk); }
+    const R = be.rule, tOk = n >= (R ? R.need : this.tg.length); if (this.cache.tOk !== tOk) { this.cache.tOk = tOk; $('taTargets').classList.toggle('ok', tOk); }
     const chips = $('taPois').children;
-    this.tg.forEach((t, i) => { const st = t.p.done ? 'done' : r >= t.f ? 'ready' : ''; if (t.st !== st) { if (st === 'done' && chips[i]) { chips[i].classList.add('boom'); } t.st = st; if (chips[i]) { chips[i].classList.toggle('done', st === 'done'); chips[i].classList.toggle('ready', st === 'ready'); } } });
-    const tot = this.g.city.buildings.length, down = this.be.D.stats.buildings - (this.be.base ? this.be.base.b : 0), pct = Math.min(100, Math.round(down / Math.max(1, tot) * 100));
-    this.set('taPct', '\u{1F4A5} ' + pct + '%'); const ok = be.score >= be.goal(); if (this.cache.pOk !== ok) { this.cache.pOk = ok; $('taPct').classList.toggle('ok', ok); }
+    this.tg.forEach((t, i) => { const st = t.p.done ? 'done' : t.h <= c.tw.maxH ? 'ready' : ''; /* (the storm's real reach, not just its F: a chip is bright only when the building will come down) */ if (t.st !== st) { if (st === 'done' && chips[i]) { chips[i].classList.add('boom'); } t.st = st; if (chips[i]) { chips[i].classList.toggle('done', st === 'done'); chips[i].classList.toggle('ready', st === 'ready'); } } });
+    const pct = Math.round(be.pctDown());
+    this.set('taPct', '\u{1F4A5} ' + pct + '%' + (R ? ' / ' + R.pct + '%' : '')); const ok = R ? pct >= R.pct : be.score >= be.goal(); if (this.cache.pOk !== ok) { this.cache.pOk = ok; $('taPct').classList.toggle('ok', ok); }
     this.bannerT -= dt; if (this.bannerT <= 0 && this.cache.bOn !== false) { $('taBanner').style.opacity = 0; } this.cache.bOn = this.bannerT > 0;
     if ((this.mapT = (this.mapT || 0) - dt) <= 0) { this.mapT = 1 / 15; this.drawMap(); }
   }
@@ -197,7 +197,7 @@ export class TTHud {
     c.buildings.forEach((b, k) => { if (!c.dead[k]) g.fillRect((b.x0 - B.x0) * sc, (b.z0 - B.z0) * sc, Math.max(1, (b.x1 - b.x0) * sc), Math.max(1, (b.z1 - b.z0) * sc)); });
   }
   drawMap() {
-    const el = this.map, dpr = Math.min(2, devicePixelRatio || 1), S = Math.round(el.clientWidth * dpr) || 1; if (el.width !== S) el.width = el.height = S;
+    const el = this.map, dpr = Math.min(2, devicePixelRatio || 1); if (!el.clientWidth) return; /* (hidden: the round is over) */ const S = Math.round(el.clientWidth * dpr) || 1; if (el.width !== S) el.width = el.height = S;
     const be = this.be, c = be.ctl, city = this.g.city, B = city.bounds, g = this.mctx, k = this.mapK(S), V = this.vec();
     const nb = be.D.stats.buildings; if (nb !== this.baseN) { this.baseN = nb; this.base(); }
     const P2 = (x, z) => { const dx = x - this.cx, dz = z - this.cz; return [S / 2 + k * (V.rx * dx + V.rz * dz), S / 2 - k * (V.ux * dx + V.uz * dz)]; };

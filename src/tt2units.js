@@ -173,3 +173,15 @@ export function makeTank() {
   body.add(glow([box(0.22, 0.14, 0.06, -1.2, 1.2, 4.34, '#fff'), box(0.22, 0.14, 0.06, 1.2, 1.2, 4.34, '#fff')], lamp(0xfff2c0)), glow([box(0.2, 0.1, 0.05, -1.2, 1.3, -3.9, '#fff'), box(0.2, 0.1, 0.05, 1.2, 1.3, -3.9, '#fff')], lamp(0xc02018)));
   g.userData.tur = tur; g.userData.muzzle = muzzle; return g;
 }
+
+// ---------------------------------------------------------------- a soldier: helmet, pack, rifle up at the storm (three make a squad)
+const S_OLIVE = '#5a6142', S_DARK = '#3b4030', S_SKIN = '#b98a62', S_BOOT = '#1d1c18', S_GUN = '#1a1a1a';
+export function makeSoldier() {
+  seed = 51; const p = [];
+  for (const s of [-1, 1]) p.push(box(0.34, 1.0, 0.4, s * 0.22, 0.6, s * 0.12, S_DARK), box(0.36, 0.2, 0.56, s * 0.22, 0.1, s * 0.12 + 0.08, S_BOOT));
+  p.push(box(0.86, 0.95, 0.5, 0, 1.55, 0, S_OLIVE, { top: [1.08, 1] }), box(0.9, 0.16, 0.54, 0, 1.12, 0, S_BOOT), box(0.6, 0.7, 0.3, 0, 1.6, -0.38, S_DARK),
+    box(0.36, 0.34, 0.36, 0, 2.2, 0, S_SKIN), cyl(0.3, 0.33, 0.22, 0, 2.42, 0, S_OLIVE, 'y', 8), box(0.7, 0.05, 0.7, 0, 2.32, 0, S_OLIVE),
+    box(0.24, 0.26, 0.9, 0.42, 1.72, 0.36, S_OLIVE, { rx: -0.25 }), box(0.24, 0.26, 0.8, -0.38, 1.66, 0.3, S_OLIVE, { rx: -0.2, ry: 0.5 }),
+    box(0.1, 0.16, 1.7, 0.16, 1.86, 0.86, S_GUN, { rx: -0.3 }), box(0.1, 0.3, 0.14, 0.16, 1.62, 0.6, S_GUN));
+  const g = new THREE.Group(), m = mesh(p); m.scale.setScalar(1.15); g.add(m); return g;
+}

@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { Twister } from './twister.js';
 import { CURVE } from './curve.js';
-import { makePlane, makeChaser, makeTank } from './tt2units.js';
+import { makePlane, makeChaser, makeTank, makeSoldier } from './tt2units.js';
+import { PATH, placeKey } from './places.js';
 import { S0, K, visOf } from './tt2storm.js';
 import { sfx } from './audio.js';
 // Tornado Time's rogue twister (src/ally/foes.js ROGUE)
@@ -14,7 +15,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max
 const BX = new THREE.BoxGeometry(1, 1, 1), CY = new THREE.CylinderGeometry(0.5, 0.5, 1, 8), SP = new THREE.SphereGeometry(1, 6, 4), RING = new THREE.RingGeometry(0.86, 1, 40);
 const L = (c) => new THREE.MeshLambertMaterial({ color: c });
 const M = { white: L(0xf2f2f2), orange: L(0xf07a28), dark: L(0x2a2e33), glass: L(0x5a86a8), steel: L(0x8a9096), dsteel: L(0x4a5056), tire: L(0x1a1a1c), olive: L(0x4a5a32), light: L(0x5e6e40), black: L(0x1c2018) };
-M.lamp = new THREE.MeshBasicMaterial({ color: 0xfff2c0 }); M.spray = new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.8, depthWrite: false }); M.shell = new THREE.MeshBasicMaterial({ color: 0xffc060 });
+M.lamp = new THREE.MeshBasicMaterial({ color: 0xfff2c0 }); M.spray = new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.8, depthWrite: false }); M.shell = new THREE.MeshBasicMaterial({ color: 0xffc060 }); M.tracer = new THREE.MeshBasicMaterial({ color: 0xfff0a0 });
 const part = (par, mat, sx, sy, sz, x, y, z, geo = BX) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); par.add(m); return m; };
 
 const CSS = `.tt2foe{position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:none;font:700 11px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;will-change:transform;text-align:center;white-space:nowrap}
@@ -24,11 +25,12 @@ const CSS = `.tt2foe{position:fixed;left:0;top:0;z-index:6;pointer-events:none;d
 
 export class Foes {
   constructor(be) {
-    this.be = be; this.g = be.g; this.D = be.D; this.scene = be.D.ctx.scene; this.t = 0; this.planes = []; this.tanks = []; this.pulled = []; this.shots = []; this.drops = []; this.chaser = null; this.rival = null; this.els = [];
-    this.seedT = rnd(30, 40); this.chaserT = rnd(24, 30); this.rivalT = rnd(46, 56); this.tankT = 40; this.extra = 0; this.seeded = 0; this.zapCd = 0; this.popT = 0; this.v = new THREE.Vector3();
+    this.be = be; this.g = be.g; this.D = be.D; this.scene = be.D.ctx.scene; this.t = 0; this.planes = []; this.tanks = []; this.squads = []; this.furrows = []; this.pulled = []; this.shots = []; this.drops = []; this.chaser = null; this.rival = null; this.els = [];
+    const k = this.k = Math.min(5, Math.floor(Math.max(0, PATH.indexOf(placeKey())) / 3)); // how far down the road this town is: the army and the seeders come sooner and in greater number (Tornado Time's level table)
+    this.seedT = rnd(34, 42) - k * 4; this.chaserT = rnd(24, 30); this.rivalT = rnd(46, 56); this.tankT = 40; this.squadT = 30; this.extra = 0; this.seeded = 0; this.zapCd = 0; this.popT = 0; this.v = new THREE.Vector3();
     if (!document.getElementById('tt2foe-css')) { const s = document.createElement('style'); s.id = 'tt2foe-css'; s.textContent = CSS; document.head.appendChild(s); }
     for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(SP, M.spray); m.visible = false; m.userData.life = 0; this.scene.add(m); this.drops.push(m); }
-    const P = this.P; for (let i = 0; i < 3; i++) this.spawnTank(P);
+    const P = this.P; for (let i = 0; i < 3 + Math.floor(k / 2); i++) this.spawnTank(P); for (let i = 0; i < 2 + k; i++) this.spawnSquad();
   }
   get ctl() { return this.be.ctl; }
   get P() { return this.be.ctl && this.be.ctl.tw; }
@@ -36,7 +38,7 @@ export class Foes {
   speed() { const c = this.ctl; if (c && c.speedNow) return c.speedNow(); const p = this.P; return p.speed * (1 + p.size * 0.15); }
   toast(t, ms = 2200) { if (this.be.tth) this.be.tth.banner(t, ms / 1000); else this.g.toast(t, ms); }
   // each enemy on the mini map: where, its icon, its colour
-  eachDot(f) { for (const p of this.planes) f(p.g.position.x, p.g.position.z, '✈', '#9fd6ff'); if (this.chaser) f(this.chaser.x, this.chaser.z, '\u{1F4F7}', '#ffffff'); for (const t of this.tanks) f(t.x, t.z, '✖', '#ff5a3a'); if (this.rival && !this.rival.dead) f(this.rival.tw.x, this.rival.tw.z, '\u{1F32A}', '#ff9a3a'); }
+  eachDot(f) { for (const p of this.planes) f(p.g.position.x, p.g.position.z, '✈', '#9fd6ff'); if (this.chaser) f(this.chaser.x, this.chaser.z, '\u{1F4F7}', '#ffffff'); for (const t of this.tanks) f(t.x, t.z, '✖', '#ff5a3a'); for (const q of this.squads) f(q.x, q.z, '•', '#c8d48a'); if (this.rival && !this.rival.dead) f(this.rival.tw.x, this.rival.tw.z, '\u{1F32A}', '#ff9a3a'); }
   pts(n, x, y, z, label) { this.be.extra += n; this.be.hits.pop(x, y, z, label + ' +' + n); } // score, and the number floats up where it happened
   grow(m) { this.P.grow(m); const c = this.ctl; if (c) c.boostT = Math.max(c.boostT || 0, 2.2); } // feeding on an enemy: bigger, and a short speed boost
   shrink(m, x, z) { this.P.grow(-m); if (this.popT <= 0) { this.popT = 0.6; this.be.hits.pop(x ?? this.P.x, 40, z ?? this.P.z, '-SIZE', 'car'); } }
@@ -105,14 +107,14 @@ export class Foes {
   updatePlanes(dt) {
     const P = this.P, rk = this.rank(); let sprayed = false;
     if (this.t > 70 && this.seedT > 12) this.seedT = 12;
-    this.seedT -= dt; const maxUp = 1 + (this.t > 55 ? 1 : 0) + this.extra;
-    if (this.seedT <= 0) { this.seedT = rnd(20, 27); if (this.planes.filter((p) => !p.crash).length < maxUp) this.spawnPlane(); }
+    this.seedT -= dt; const maxUp = 1 + (this.t > 55 ? 1 : 0) + Math.floor(this.k / 2) + this.extra;
+    if (this.seedT <= 0) { this.seedT = rnd(22, 28) - this.k * 2; if (this.planes.filter((p) => !p.crash).length < maxUp) this.spawnPlane(); }
     for (let i = this.planes.length - 1; i >= 0; i--) {
       const pl = this.planes[i], g = pl.g, p = g.position;
       if (pl.crash) { // zapped: it spins down, trailing smoke, and blows up where it lands
         const C = pl.crash; C.vy += 55 * dt; p.y -= C.vy * dt; p.x += Math.sin(pl.heading) * 28 * dt; p.z += Math.cos(pl.heading) * 28 * dt; C.rz += C.roll * dt; g.rotation.set(0.6, pl.heading, C.rz); for (const pr of g.userData.props) pr.rotation.z += dt * 40;
         C.smoke -= dt; if (C.smoke <= 0) { C.smoke = 0.12; this.D.ctx.fire.burst(p.x, p.y, p.z, 4, 3); }
-        if (p.y <= 2) { this.boom(p.x, 2, p.z, 1.6); let n = 0; this.g.city.buildingsNear(p.x, p.z, 18, (k, d, b) => { if (n < 2 && !this.g.city.dead[k] && b.top - b.baseY < 70) { n++; this.D.destroyBuilding(k, 'collapse', { dir: pl.heading }); } }); this.pts(500, p.x, 20, p.z, 'PLANE DOWN'); this.grow(120); this.toast('PLANE DOWN!'); this.killPlane(pl); }
+        if (p.y <= 2) { this.boom(p.x, 2, p.z, 1.6); this.furrows.push({ x: p.x, z: p.z, dx: Math.sin(pl.heading), dz: Math.cos(pl.heading), i: 0, t: 0, n: 0, h: pl.heading }); this.pts(500, p.x, 20, p.z, 'PLANE DOWN'); this.grow(120); this.toast('PLANE DOWN!'); this.killPlane(pl); }
         continue;
       }
       pl.life -= dt; pl.cool -= dt;
@@ -134,6 +136,41 @@ export class Foes {
     if (this.seeded > 0) this.shrink(this.P.massTarget * 0.025 * dt);
     this.seeded -= dt;
     for (const m of this.drops) { if (m.userData.life <= 0) continue; m.userData.life -= dt; m.position.y += m.userData.vy * dt; m.scale.multiplyScalar(1 + dt * 0.8); if (m.userData.life <= 0 || m.position.y < 1) { m.userData.life = 0; m.visible = false; } }
+  }
+
+  // a shot-down plane ploughs on through the town: a line of fire and wreckage along its heading, six steps of 13
+  updateFurrows(dt) {
+    const c = this.g.city;
+    for (let i = this.furrows.length - 1; i >= 0; i--) {
+      const f = this.furrows[i]; f.t -= dt; if (f.t > 0) continue; f.t = 0.09; f.i++;
+      const x = f.x + f.dx * f.i * 13, z = f.z + f.dz * f.i * 13; this.boom(x, 2, z, 0.9); this.D.ctx.fire.burst(x, 3, z, 10, 5);
+      c.buildingsNear(x, z, 13, (k, d, b) => { if (f.n < 7 && !c.dead[k] && b.top - b.baseY < 70) { f.n++; this.D.destroyBuilding(k, 'collapse', { dir: f.h }); } });
+      if (f.i >= 6) { if (f.n) this.be.hits.pop(x, 14, z, 'FURROW! ' + f.n + ' DOWN', 'car'); this.furrows.splice(i, 1); }
+    }
+  }
+
+  // ---------- soldiers: squads of three on the streets, rifles up at the storm (Tornado Time's army). Their fire stings a
+  // little; the storm passing over them, or a bolt, takes the whole squad
+  spawnSquad() {
+    const [x, z] = this.roadPoint(160, 440), g = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const m = makeSoldier(); m.position.set((i - 1) * 3.4, 0, (i % 2) * 2.6 - 1.3); g.add(m); }
+    g.position.set(x, 0, z); this.scene.add(g); this.squads.push({ g, x, z, dx: 1, dz: 0, cd: rnd(1, 2.5) });
+  }
+  killSquad(q) { this.scene.remove(q.g); const i = this.squads.indexOf(q); if (i >= 0) this.squads.splice(i, 1); }
+  zapSquad(q) { this.D.strike(q.x, q.z, { from: 70 }); this.boom(q.x, 2, q.z, 0.8); this.pts(120, q.x, 8, q.z, 'SQUAD'); this.killSquad(q); }
+  updateSquads(dt) {
+    const P = this.P;
+    this.squadT -= dt; if (this.squadT <= 0) { this.squadT = 26; if (this.squads.length < 2 + this.k) this.spawnSquad(); }
+    for (let i = this.squads.length - 1; i >= 0; i--) {
+      const q = this.squads[i], dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz), near = 60 + P.reach * 1.6;
+      if (d < P.reach * 1.05 + 5) { this.pts(120, q.x, 8, q.z, 'SOLDIERS'); this.grow(30); this.squads.splice(i, 1); this.pull(q.g, null); continue; }
+      if (d > near) this.drive(q, P.x, P.z, 9, dt); else { q.g.position.set(q.x, 0, q.z); this.face(q, P.x, P.z, dt); }
+      q.cd -= dt; if (d < near + 40 && q.cd <= 0) { q.cd = rnd(0.5, 0.9); this.shoot(q); }
+    }
+  }
+  shoot(q) { // a tracer from one of the three, straight at the funnel
+    const P = this.P, m = new THREE.Mesh(BX, M.tracer), from = new THREE.Vector3(q.x + rnd(-3, 3), 2.4, q.z + rnd(-2, 2)), to = new THREE.Vector3(P.x + rnd(-4, 4), rnd(5, 16), P.z + rnd(-4, 4)), T = from.distanceTo(to) / 150;
+    m.scale.set(0.25, 0.25, 3.2); m.position.copy(from); m.lookAt(to); this.scene.add(m); this.shots.push({ m, vel: to.clone().sub(from).divideScalar(T), life: T, b: true }); sfx('shot', from.x, from.y, from.z, { gain: 0.7 });
   }
 
   // ---------- the storm chaser
@@ -172,7 +209,7 @@ export class Foes {
   zapTank(t) { this.D.strike(t.x, t.z, { from: 70 }); this.boom(t.x, 2, t.z, 1); this.pts(150, t.x, 8, t.z, 'TANK'); this.killTank(t); }
   updateTanks(dt) {
     const P = this.P, rk = this.rank();
-    this.tankT -= dt; if (this.tankT <= 0) { this.tankT = 30; if (this.tanks.length < 4) this.spawnTank(P); }
+    this.tankT -= dt; if (this.tankT <= 0) { this.tankT = 30; if (this.tanks.length < 4 + Math.floor(this.k / 2)) this.spawnTank(P); }
     for (let i = this.tanks.length - 1; i >= 0; i--) {
       const t = this.tanks[i], dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz), near = 100 + P.reach * 1.5;
       if (rk >= 2 && d < P.reach * 1.1 + 8) { this.pts(200, t.x, 8, t.z, 'TANK'); this.grow(60); this.toast('TANK SUCKED UP!'); this.tanks.splice(i, 1); this.unmark(t.arrow); this.pull(t.g, (q) => this.boom(q.x, q.y, q.z, 0.8)); continue; }
@@ -182,7 +219,8 @@ export class Foes {
       this.edge(t.arrow, t.x, 6, t.z);
     }
     for (let i = this.shots.length - 1; i >= 0; i--) { // shells fly at the storm and shrink it a little
-      const s = this.shots[i]; s.life -= dt; s.m.position.addScaledVector(s.vel, dt); s.vel.y -= 14 * dt;
+      const s = this.shots[i]; s.life -= dt; s.m.position.addScaledVector(s.vel, dt); if (!s.b) s.vel.y -= 14 * dt;
+      if (s.life <= 0 && s.b) { if (Math.hypot(s.m.position.x - P.x, s.m.position.z - P.z) < P.reach * 2.5) this.shrink(3, s.m.position.x, s.m.position.z); this.scene.remove(s.m); this.shots.splice(i, 1); continue; }
       if (s.life <= 0) { const q = s.m.position; this.D.ctx.fire.burst(q.x, q.y, q.z, 5, 3); sfx('boom', q.x, q.y, q.z, { gain: 0.5, rate: 1.3 }); if (Math.hypot(q.x - P.x, q.z - P.z) < P.reach * 2.5) this.shrink(22, q.x, q.z); this.scene.remove(s.m); this.shots.splice(i, 1); }
     }
   }
@@ -235,7 +273,7 @@ export class Foes {
       } else if (rv.stun <= 0 && big) { // it hurts: your size drains, and it shoves you off
         this.shrink(P.massTarget * 0.03 * dt, P.x, P.z); P.x -= dx / d * 40 * dt; P.z -= dz / d * 40 * dt; rv.hold += dt;
         if (rv.biteT <= 0) { rv.biteT = 0.45; this.shrink(P.massTarget * 0.012, P.x, P.z); this.D.shake(0.35); if (rv.hold > 1 && !rv.warn) { rv.warn = true; this.toast('IT IS ABSORBING YOU! GET AWAY', 2000); } }
-        if (rv.hold >= 3) { rv.hold = 0; rv.warn = false; this.shrink(P.massTarget * 0.06); P.x -= dx / d * 70; P.z -= dz / d * 70; this.D.strike(mx, mz, { from: P.H }); this.toast('THROWN BACK!'); }
+        if (rv.hold >= 3) { rv.hold = 0; rv.warn = false; this.D.strike(mx, mz, { from: P.H }); this.D.shake(1); this.toast('ABSORBED!', 2600); this.be.lose('ABSORBED!'); return; }
       } else if (rv.stun <= 0 && rv.clash <= 0) { // an even match: both thrown back
         rv.clash = 0.9; P.x -= dx / d * 40; P.z -= dz / d * 40; tw.x += dx / d * 40; tw.z += dz / d * 40; this.shrink(P.massTarget * 0.008); rv.cut += 0.05; this.D.shake(0.5); this.toast('EVEN MATCH! STRIKE IT', 1600);
       }
@@ -249,7 +287,7 @@ export class Foes {
   update(dt) {
     if (!dt || !this.P || !this.P.alive) return;
     this.t += dt; this.zapCd -= dt; this.popT -= dt;
-    this.updatePlanes(dt); this.updateChaser(dt); this.updateTanks(dt); this.updateRival(dt); this.updatePulled(dt);
+    this.updatePlanes(dt); this.updateFurrows(dt); this.updateChaser(dt); this.updateTanks(dt); this.updateSquads(dt); this.updateRival(dt); this.updatePulled(dt);
   }
   // a tap on an enemy zaps it instead of moving the storm. Returns true if it hit one
   tap(cx, cy) {
@@ -259,6 +297,7 @@ export class Foes {
     for (const pl of this.planes) if (!pl.crash && pl.life > 0 && near(pl.g.position.x, pl.g.position.y, pl.g.position.z, 64)) { what = () => this.zapPlane(pl); break; }
     const c = this.chaser; if (!what && c && c.g && near(c.x, 4, c.z, 58)) what = () => this.zapChaser();
     if (!what) for (const t of this.tanks) if (near(t.x, 4, t.z, 54)) { what = () => this.zapTank(t); break; }
+    if (!what) for (const q of this.squads) if (near(q.x, 3, q.z, 46)) { what = () => this.zapSquad(q); break; }
     const rv = this.rival; if (!what && rv && !rv.out && (near(rv.tw.x, rv.tw.H * 0.25, rv.tw.z, 60) || near(rv.tw.x, rv.tw.H * 0.6, rv.tw.z, 70))) what = () => { const eat = rv.tw.size / this.P.size < 0.92; this.zapRival(); if (eat && this.ctl) { this.ctl.goal = [rv.tw.x, rv.tw.z]; this.ctl.k = 1; } }; // a twister small enough to swallow: strike it, then chase it
     if (!what) return false;
     if (this.zapCd <= 0) { this.zapCd = 0.45; what(); }
@@ -268,6 +307,7 @@ export class Foes {
     for (const pl of this.planes.slice()) this.killPlane(pl);
     if (this.chaser) { this.removeChaser(); }
     for (const t of this.tanks.slice()) this.killTank(t);
+    for (const q of this.squads.slice()) this.killSquad(q); this.furrows.length = 0;
     for (const o of this.pulled) this.scene.remove(o.g); this.pulled.length = 0;
     for (const s of this.shots) this.scene.remove(s.m); this.shots.length = 0;
     for (const m of this.drops) this.scene.remove(m); this.drops.length = 0;

@@ -415,6 +415,10 @@ export class BeTheDisaster {
     // a few outbreaks already under way, for some extra chaos
     if (this.kind !== 'tornado') for (let k = 0; k < 3; k++) { const w = p.snapWalkable(B.x0 + 80 + Math.random() * (B.x1 - B.x0 - 160), B.z0 + 80 + Math.random() * (B.z1 - B.z0 - 160), 20); if (w) p.infectAt(w[0], w[1], 5); }
     const k = this.kind;
+    this.run = RUN; this.rule = null; this.lost = null; this.total = 0; this.metSaid = false;
+    if (k === 'tornado') { // Tornado Time's win rule: a share of the town wrecked and two of its targets, on a clock that is longer in a bigger town (35% in 120 s in a hamlet, 20% in 240 s in the big city)
+      const u = Math.max(0, Math.min(1, (g.city.buildings.length - 300) / 1700)); this.run = Math.round((120 + u * 120) / 10) * 10; this.rule = { pct: Math.round(35 - u * 15), need: Math.min(2, this.targets.list.length) };
+    }
     if (k === 'tornado') { this.ctl = new TornadoCtl(this, B.x0 + 90, cz); this.foes = new Foes(this); } // (Tornado Time 2: looking down steeply, as in Tornado Time, so the buildings do not hide the storm)
     else if (k === 'saucer') { this.ctl = new SaucerCtl(this, cx, cz); g.lookAt(cx, cz, 380); }
     else if (k === 'sinkhole') { this.ctl = new SinkholeCtl(this); g.lookAt(cx, cz, 420); }
@@ -437,7 +441,7 @@ export class BeTheDisaster {
     else if (k === 'kaiju') { this.ctl = new KaijuCtl(this, cx, cz); g.lookAt(cx, cz, 480); }
     else if (k === 'villains') { this.ctl = new VillainsCtl(this, cx, cz); g.lookAt(cx, cz, 380); }
     this.base = this.measure();
-    if (this.tth) { this.tth.reset(); this.tth.banner('DRAG TO STEER. TAP TO STRIKE.\nGROW FROM F0 TO F5!', 4); } else g.toast(BE[k].hint, 6000);
+    if (this.tth) { this.tth.reset(); this.tth.banner('DRAG TO STEER. TAP TO STRIKE.\nWRECK ' + this.rule.pct + '% AND ' + this.rule.need + ' TARGETS!', 4.5); } else g.toast(BE[k].hint, 6000);
     this.hits.say('Go!');
   }
 
@@ -455,7 +459,10 @@ export class BeTheDisaster {
   // (and a little after: what it set off is still coming down), or its damage would score at a weak disaster's high k
   rate() { const k = BE[this.kind].k; return this.mixT > 0 || this.D.list.some(e => e.extra && e.alive) ? Math.min(k, 1) : k; }
 
-  goal() { return 30 * this.g.city.buildings.length; } // the win line
+  goal() { return 30 * this.g.city.buildings.length; } // the win line (the tornado has its own: rule, below)
+  pctDown() { return Math.min(100, (this.D.stats.buildings - (this.base ? this.base.b : 0)) / Math.max(1, this.g.city.buildings.length) * 100); } // how much of the town is down
+  won() { const R = this.rule; return R ? !this.lost && Math.round(this.pctDown()) >= R.pct && this.targets.got >= R.need : this.score >= this.goal(); }
+  lose(why) { if (this.ended) return; this.lost = why; this.finish(); } // the rogue twister absorbed the storm
 
   // what the world reports: buildings down, fires, wrecked cars score where they happen (never people)
   onEvent(e) {
@@ -477,7 +484,7 @@ export class BeTheDisaster {
 
   tap() {}
   busy() { return true; } // a finger here drives the disaster
-  phase() { return 0.1 + (this.t / RUN) * 0.25; }
+  phase() { return 0.1 + (this.t / (this.run || RUN)) * 0.25; }
   zombieNight() { return this.kind === 'zombies'; } // the zombie run is a night run; the other runs' starting outbreaks do not bring the dark
 
   update(sdt, dt) {
@@ -509,14 +516,19 @@ export class BeTheDisaster {
     }
     this.chain.step(sdt); // (no second disaster in Tornado Time 2)
     if (this.D.list.some(e => e.extra && e.alive)) this.mixT = Math.max(this.mixT, 8); else if (this.mixT > 0) this.mixT -= sdt;
-    if (!this.said10 && RUN - this.t <= 10) { this.said10 = true; this.hits.say('10 seconds!', 'small'); }
-    if (this.t >= RUN) this.finish();
+    const run = this.run || RUN;
+    if (this.rule && !this.ended) { // Tornado Time's rules: the goal met is said once; the whole town and every target down ends the round there, with a bonus for the time left
+      if (!this.metSaid && this.won()) { this.metSaid = true; this.tth.banner('TOWN GOAL MET! KEEP WRECKING', 2.6); }
+      if (this.pctDown() >= 99.5 && this.targets.got >= this.targets.list.length) { const bonus = 5000 + 250 * Math.ceil(Math.max(0, run - this.t)); this.extra += bonus; this.score += bonus; this.total = bonus; this.finish(); return; }
+    }
+    if (!this.said10 && run - this.t <= 10) { this.said10 = true; this.hits.say('10 seconds!', 'small'); }
+    if (this.t >= run) this.finish();
     this.targets.frame();
     this.hud(dt);
   }
 
   hud(dt = 1) {
-    const e = this.el, G = this.got || { b: 0, dead: 0, abd: 0, cars: 0 }, left = Math.max(0, RUN - this.t);
+    const e = this.el, G = this.got || { b: 0, dead: 0, abd: 0, cars: 0 }, left = Math.max(0, (this.run || RUN) - this.t);
     const was = Math.round(this.shown); this.shown += (this.score - this.shown) * Math.min(1, dt * 7); if (this.score - this.shown < 1) this.shown = this.score; // the score rolls up
     const now = Math.round(this.shown); e.score.textContent = now.toLocaleString();
     if (now > was + 50) { const p = e.score.parentNode; p.classList.add('bump'); clearTimeout(this.bumpT); this.bumpT = setTimeout(() => p.classList.remove('bump'), 130); }
@@ -528,6 +540,7 @@ export class BeTheDisaster {
   }
 
   finish() {
+    const win = this.won(), R = this.rule, pct = Math.round(this.pctDown()); // (before the targets are cleared)
     this.ended = true; if (this.foes) { this.foes.dispose(); this.foes = null; } if (this.tth) this.tth.show(false);
     const g = this.g, G = this.got || { b: 0, dead: 0, abd: 0, cars: 0, fires: 0 };
     this.gauge.cancel();
@@ -539,21 +552,23 @@ export class BeTheDisaster {
     const H = this.hits; H.say('Time!');
     if (this.mix.open) { this.mix.open = false; this.mix.el.hidden = true; }
     const lines = [['Buildings destroyed', G.b], ['Victims', (G.dead + G.abd).toLocaleString()], ['Cars wrecked', G.cars], ['Fires started', G.fires]];
-    const T = this.targets; if (T.list.length) lines.unshift(['Landmarks', '\u2605'.repeat(T.got) + '\u2606'.repeat(T.list.length - T.got) + ' (' + T.got + ' of ' + T.list.length + ')']);
+    const T = this.targets; if (T.list.length) lines.unshift([R ? 'Targets' : 'Landmarks', '\u2605'.repeat(T.got) + '\u2606'.repeat(T.list.length - T.got) + (R ? ' (need ' + R.need + ')' : ' (' + T.got + ' of ' + T.list.length + ')')]);
+    if (R) lines.unshift(['Town wrecked', pct + '% (need ' + R.pct + '%)']);
     T.clear();
     if (this.mix.chosen) lines.push(['Second disaster', EXTRA[this.mix.chosen].name]);
-    if (H.best > 1) lines.unshift(['Best combo', '\u00D7' + H.best + ' (' + H.bestN + ' hits)'], ['Combo bonus', '+' + Math.round(H.bonus).toLocaleString()]);
+    if (this.total) lines.unshift(['Total destruction', '+' + this.total.toLocaleString()]);
+    if (H.best > 1 && !R) lines.unshift(['Best combo', '\u00D7' + H.best + ' (' + H.bestN + ' hits)'], ['Combo bonus', '+' + Math.round(H.bonus).toLocaleString()]);
     // the road: wreck enough of this town (a score of 30 a building) and the next one opens
-    const here = placeKey(), at = PATH.indexOf(here), opened = this.score >= goal ? g.profile.clear('be', here) : null;
-    if (this.score >= goal) g.profile.beat(here); // its name shows on the globe from now on
+    const here = placeKey(), at = PATH.indexOf(here), opened = win ? g.profile.clear('be', here) : null;
+    if (win) g.profile.beat(here); // its name shows on the globe from now on
     if (g.profile.level > r.level) { r.level = g.profile.level; r.levelUp = r.level > r.before; } // a new town: a level with it
-    const done = at === PATH.length - 1 && this.score >= goal; // the last town wrecked: the road is done
+    const done = at === PATH.length - 1 && win; // the last town wrecked: the road is done
     const nextKey = PATH[at + 1], nextOpen = at >= 0 && nextKey && at + 1 <= g.profile.reach('be');
-    const road = at < 0 ? '' : done ? '<div class="lvl">That was the last town. The whole road is in ruins: you are the disaster</div>' : opened ? '<div class="lvl">New town open: ' + PLACES[opened].name + '</div>' : nextKey && !nextOpen ? '<div class="xp">Score ' + goal.toLocaleString() + ' here to open ' + PLACES[nextKey].name + '</div>' : '';
+    const road = at < 0 ? '' : done ? '<div class="lvl">That was the last town. The whole road is in ruins: you are the disaster</div>' : opened ? '<div class="lvl">New town open: ' + PLACES[opened].name + '</div>' : nextKey && !nextOpen ? '<div class="xp">' + (R ? 'Wreck ' + R.pct + '% and ' + R.need + ' targets' : 'Score ' + goal.toLocaleString()) + ' here to open ' + PLACES[nextKey].name + '</div>' : '';
     if (G.abd) lines.splice(2, 0, ['Beamed up', G.abd.toLocaleString()]);
     if (G.zom) lines.splice(2, 0, ['Zombies made', G.zom.toLocaleString()]);
     if (this.tth) { // the tornado's own end screen (tt2ui.js): the result on the radar scope
-      this.tth.end({ win: this.score >= goal, rank, score: this.score, lines, delay: 1700, note: road.replace(/<[^>]+>/g, ''), next: nextOpen ? PLACES[nextKey].name : null, onNext: () => g.journey(nextKey), onAgain: () => this.start(),
+      this.tth.end({ win, title: this.lost || (this.total ? 'TOTAL <i>DESTRUCTION!</i>' : null), bad: !!this.lost, rank, score: this.score, lines, delay: 1700, note: road.replace(/<[^>]+>/g, ''), next: nextOpen ? PLACES[nextKey].name : null, onNext: () => g.journey(nextKey), onAgain: () => this.start(),
         sub: (r.best ? 'New best!' : 'Best ' + best.toLocaleString()) + ' · +' + r.xp.toLocaleString() + ' XP' + (r.levelUp ? ' · Level ' + r.level + '!' : '') });
       return;
     }
