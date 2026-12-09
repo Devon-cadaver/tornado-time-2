@@ -20,7 +20,7 @@ const _c = new THREE.Color(), _v = new THREE.Vector3();
 
 export class AirCtl extends Craft {
   constructor(be, x, z) {
-    super(be, x, z, { alt: 23, speed: 25, reach: 8, view: 9.2, dmg: 1 });
+    super(be, x, z, { alt: 23, speed: 25, reach: 8, view: 7, dmg: 1 });
     const g = be.g, P = g.people, city = g.city, B = city.bounds, u = townSize(city), scene = this.D.ctx.scene, L = this.look = craftLook('heli');
     this.rotor = true; // (audio.js: the blades are heard)
     this.obj = makeGunship(L); this.obj.rotation.order = 'YXZ'; scene.add(this.obj);
@@ -79,9 +79,9 @@ export class AirCtl extends Craft {
   }
   nuke() {
     const be = this.be; if (this.tier < 3 || this.nukeT > 0 || be.ended || be.g.paused || this.why) return;
-    this.nukeT = NUKE_CD; this.nukeN = 3; const [x, z] = this.aim; nuclearDamage(this.D, x, z, 34, { mini: true, clean: true, byPlayer: true }); sfx('nuke', x, 0, z); be.tth.banner('NUKE AWAY!', 2);
+    this.nukeT = NUKE_CD; this.nukeN = 3; const [x, z] = this.aim; nuclearDamage(this.D, x, z, 30, { mini: true, clean: true, byPlayer: true }); sfx('nuke', x, 0, z); be.tth.banner('NUKE AWAY!', 2);
   }
-  onEvent(e) { if (e.type === 'collapse') { this.blame(1); this.be.extra -= 500; this.be.hits.pop(e.x, 12, e.z, 'BUILDING! -500', 'car'); } }
+  onEvent(e) { if (e.type === 'collapse') { this.blame(0.5); this.be.extra -= 250; this.be.hits.pop(e.x, 12, e.z, 'BUILDING! -250', 'car'); } }
   // where FIRE would land: the zombie in reach with the most of its kind round it and the fewest of the living
   takeAim() {
     const P = this.D.ctx.people, T = TIERS[Math.min(2, this.tier)], R = T.R, c = []; P.around(this.x, this.z, AIM_R, (j, d2) => { if (P.st[j] === ST.ZOMBIE && d2 > 64) c.push(j); });
@@ -98,7 +98,7 @@ export class AirCtl extends Craft {
     if ((this.scanT -= h) <= 0) { // twice a second: the horde counted, and what the shots, blasts and the nuke took since the last count
       this.scanT = 0.5; let z = 0, a = 0; for (let j = 0; j < P.active; j++) { const s = P.st[j]; if (s === ST.ZOMBIE || s === ST.TURNING || s === ST.PILE || s === ST.CLIMB) z++; else if (P.inf[j] && s !== ST.DEAD && s !== ST.EVAC) z++; else if (P.kind[j] === KIND.CIVILIAN && s !== ST.DEAD && s !== ST.EVAC) a++; }
       this.zNow = z; this.alive0 = a; const b = this.base, nz = (S.nukedZ || 0) - b.nz, nc = (S.nukedCiv || 0) - b.nc;
-      if (nz > 0) { this.kill(nz, this.aim[0], this.aim[1]); b.nz += nz; } if (nc > 0) { this.blame(nc * 2); be.extra -= 500 * nc; b.nc += nc; }
+      if (nz > 0) { this.kill(nz, this.aim[0], this.aim[1]); b.nz += nz; } if (nc > 0) { this.blame(nc); be.extra -= 250 * nc; b.nc += nc; }
       if (be.t > 7 && z >= this.over && !this.why) this.why = 'TOWN <i>OVERRUN!</i>';
       if (this.won()) { this.saved = a * 100; be.extra += this.saved; } // (the round ends on this count: the living are paid out)
     }

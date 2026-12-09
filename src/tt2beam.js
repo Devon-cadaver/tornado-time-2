@@ -17,7 +17,7 @@ const _c = new THREE.Color();
 
 export class BeamCtl extends Craft {
   constructor(be, x, z) {
-    super(be, x, z, { alt: 24, speed: 26, reach: 8.5, view: 12, dmg: 0.45 });
+    super(be, x, z, { alt: 24, speed: 26, reach: 8.5, view: 7.5, dmg: 0.45 });
     const g = be.g, city = g.city, u = townSize(city), scene = this.D.ctx.scene, L = this.look = craftLook('ufo');
     this.obj = makeSaucer(L); this.obj.scale.setScalar(0.72); this.beam = beamMesh(); this.beam.material.uniforms.uColor.value.copy(_c.set(L.glow)).multiplyScalar(1.6); scene.add(this.obj, this.beam);
     this.rays = new Rays(scene, _c.set(L.ray || L.glow).clone().multiplyScalar(4), 0.32);
