@@ -54,6 +54,19 @@ body.tt2Round #zd-top,body.tt2Round #zd-bar,body.tt2Round #zd-minimap,body.tt2Ro
  #ta .zoomBtn,#ta .skipHud{width:34px;height:34px;top:auto!important;right:auto!important;bottom:calc(10px + env(safe-area-inset-bottom,0px));border-width:2px;border-radius:9px}
  #ta #taZoomIn{left:148px;font-size:20px}#ta #taZoomOut{left:188px;font-size:20px}#ta .skipHud{left:228px;font-size:13px}}
 @media (orientation:landscape) and (min-width:560px) and (max-height:520px){#ta #taMap{width:96px;height:96px}#ta #taPct{width:96px;bottom:calc(112px + env(safe-area-inset-bottom,0px));padding:2px 4px}#ta #taZoomIn{left:116px}#ta #taZoomOut{left:156px}#ta .skipHud{left:196px}}
+#taMeters{display:flex;gap:10px;max-width:calc(100% - 56px)}#taMeters:empty{display:none}
+.mtr{flex:1;min-width:0;max-width:190px;display:flex;align-items:center;gap:5px;font-size:12px;line-height:1}.mtr em{font-style:normal}.mtr u{flex:1;height:7px;border-radius:4px;background:#ffffff26;overflow:hidden;text-decoration:none}.mtr u i{display:block;height:100%;width:100%;border-radius:4px}
+.mtr.low u{box-shadow:0 0 0 1.5px #ff5a3a;animation:mtrLow .5s infinite alternate}@keyframes mtrLow{to{box-shadow:0 0 8px 2px #ff5a3a}}
+#taGoals{display:flex;gap:10px}#taGoals:empty{display:none}#taGoals .goalLbl b{font-size:15px;color:#fff;margin-top:2px}#taGoals .goalLbl b.ok{color:#7dff3a}
+#ta.craft .poiChip b{display:none}
+#taX{position:absolute;right:10px;bottom:calc(66px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column-reverse;align-items:flex-end;gap:10px}
+#taX .xb{position:relative;pointer-events:auto;width:68px;height:68px;box-sizing:border-box;padding:0;margin:0;border-radius:50%;border:3px solid #2a1708;background:radial-gradient(circle at 50% 35%,#ff8a5a,#d9361e);color:#fff;font-size:26px;line-height:1;box-shadow:0 0 14px #ff5a3a88,0 5px 0 #6a1408;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;user-select:none;-webkit-user-select:none}
+#taX .xb small{font-size:9.5px;font-weight:900;letter-spacing:.04em;margin-top:2px;text-shadow:0 1px 2px #000}
+#taX .xb:active{transform:translateY(3px);box-shadow:0 0 10px #ff5a3a88,0 2px 0 #6a1408}
+#taX .xb.sm{width:54px;height:54px;font-size:20px;background:radial-gradient(circle at 50% 35%,#ffe27a,#e8a33a);color:#2a1708;box-shadow:0 0 12px #ffd24a88,0 4px 0 #6a4a08}#taX .xb.sm small{text-shadow:none}
+#taX .xb.off{filter:grayscale(.85) brightness(.6)}#taX .xb[hidden]{display:none}
+#taX .xb .cd{position:absolute;left:0;right:0;bottom:0;height:0;background:#000a;pointer-events:none}
+@media (orientation:landscape) and (min-width:560px){#taX{bottom:calc(74px + env(safe-area-inset-bottom,0px))}}
 body.tt2Round #zd-paused{display:none!important}
 #taPaused{z-index:40;gap:14px}#pRadar{--S:min(92vw,360px,calc(100vh - 190px))}
 #pRadar .rgo{font-size:clamp(14px,calc(var(--S)*.058),22px)}#pRadar .rblip b{font:400 calc(var(--S)*.075)/1.05 system-ui,sans-serif}#pRadar .rblip.off{opacity:.6;border-style:dashed}
@@ -68,13 +81,14 @@ body.tt2Round #zd-paused{display:none!important}
 @media (orientation:landscape) and (max-height:520px){#taPaused,#taEnd{flex-direction:row;gap:18px}#taPaused>h1,#taEnd>h1,#taEnd>.sub{display:none}#pRadar,#eRadar{--S:calc(100vh - 28px)}}`;
 
 const HTML = '<div class="top">' +
-  '<div id="hudSize"><b id="taRank">F0</b><div id="taGrow"><div id="taGrowFill"></div>' + [1, 2, 3, 4, 5].map((f) => '<i class="tick" style="left:' + f * 20 + '%"><b>F' + f + '</b></i>').join('') + '</div><span id="taTime">2:00</span></div>' +
-  '<div id="hudGoal"><span class="goalLbl">\u{1F3AF} TARGETS<b id="taTargets"></b></span><div id="taPois"></div></div>' +
+  '<div id="hudSize"><b id="taRank">F0</b><div id="taGrow"><div id="taGrowFill"></div><span id="taTicks"></span></div><span id="taTime">2:00</span></div>' +
+  '<div id="taMeters"></div>' +
+  '<div id="hudGoal"><span class="goalLbl" id="taTgLbl">\u{1F3AF} TARGETS<b id="taTargets"></b></span><div id="taPois"></div><span id="taGoals"></span></div>' +
   '<div id="taSub"><span id="taLevel"></span><span id="taScore">0</span><span id="taCombo"></span></div></div>' +
   '<canvas id="taMap"></canvas><div id="taPct"></div>' +
   '<button type="button" id="taZoomIn" class="zoomBtn">+</button><button type="button" id="taZoomOut" class="zoomBtn">−</button>' +
   '<button type="button" class="skipHud" title="Skip song">⏭</button>' +
-  '<button type="button" id="taPause" aria-label="Pause">❚❚</button><div id="taBanner"></div>';
+  '<button type="button" id="taPause" aria-label="Pause">❚❚</button><div id="taBanner"></div><div id="taX"></div>';
 
 // a target's chip: its icon, from its name
 const ICONS = [[/stadium|arena/i, '\u{1F3DF}️'], [/church|chapel|cathedral/i, '⛪'], [/dome|hall|capitol/i, '\u{1F3DB}️'], [/tower/i, '\u{1F5FC}'], [/hospital/i, '\u{1F3E5}'], [/school/i, '\u{1F3EB}'],
@@ -106,7 +120,7 @@ export class TTHud {
     bl('↺', 'RESTART', 0, '#ffd24a', (b) => { if (performance.now() - sure < 2500) { sure = 0; b.lastChild.textContent = 'RESTART'; this.pause(false); this.be.start(); } else { sure = performance.now(); b.lastChild.textContent = 'SURE?'; setTimeout(() => { b.lastChild.textContent = 'RESTART'; }, 2500); } });
     bl('📻', 'RADIO', 0.2, '#ff8a5a', () => { if (this.g.audio) openStation(this.g.audio.music); });
     const bM = bl('🎵', 'MUSIC', 0.4, '#ffb347', () => { toggleMusic(this.g); this.psDraw(); }), bS = bl('🔊', 'SOUND', 0.6, '#ffb347', () => { toggleSound(this.g); this.psDraw(); });
-    bl('❓', 'HOW TO', 0.8, '#9ad65a', howTo);
+    bl('❓', 'HOW TO', 0.8, '#9ad65a', () => howTo(this.be.kind));
     this.psDraw = () => { const so = soundOn(this.g), mo = musicOn(this.g); bS.firstChild.textContent = so ? '🔊' : '🔇'; bS.classList.toggle('off', !so); bM.classList.toggle('off', !mo); };
     ps.appendChild(row(rb('🏠', 'MAIN MENU', '#e8a33a', () => { location.href = location.pathname; })));
     document.body.appendChild(ps);
@@ -161,6 +175,12 @@ export class TTHud {
     this.tg = T.map((p) => { const h = c.buildings[p.k].top - c.buildings[p.k].baseY; return { p, h, f: this.needF(h), icon: iconOf(p.name) }; });
     $('taPois').innerHTML = this.tg.map((t, i) => '<span class="poiChip" data-i="' + i + '"><em>' + t.icon + '</em><b>F' + t.f + '</b><i></i></span>').join('');
     for (const ch of $('taPois').children) ch.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.goTo(this.tg[+ch.dataset.i]); });
+    const ctl = be.ctl, craft = !!(ctl && ctl.face); this.el.classList.toggle('craft', craft);
+    $('taTicks').innerHTML = ((ctl && ctl.ticks) || [1, 2, 3, 4, 5].map((f) => [f * 20, 'F' + f])).map((t) => '<i class="tick" style="left:' + t[0] + '%"><b>' + t[1] + '</b></i>').join('');
+    $('taMeters').innerHTML = ((ctl && ctl.meters) || []).map((m) => '<div class="mtr"><em>' + m[0] + '</em><u><i style="background:' + m[1] + '"></i></u></div>').join('');
+    $('taGoals').innerHTML = ((ctl && ctl.goals) || []).map((t) => '<span class="goalLbl">' + t + '<b></b></span>').join('');
+    $('taTgLbl').hidden = $('taPois').hidden = !this.tg.length; $('taTgLbl').style.display = $('taPois').style.display = this.tg.length ? '' : 'none';
+    { const X = $('taX'); X.innerHTML = ''; if (ctl && ctl.hudBuild) ctl.hudBuild(X); }
     const here = placeKey(), at = PATH.indexOf(here); $('taLevel').textContent = (at >= 0 ? 'L' + (at + 1) + ' · ' : '') + (PLACES[here] ? PLACES[here].name : '');
   }
   goTo(t) {
@@ -171,20 +191,24 @@ export class TTHud {
   set(id, v) { if (this.cache[id] !== v) { this.cache[id] = v; $(id).textContent = v; } }
   frame(dt, left) {
     const be = this.be, c = be.ctl; if (!c || !this.tg) return;
-    const r = rankOf(c.shown);
-    this.set('taRank', 'F' + r);
-    const w = ((c.shown - 1) / (MAX_S - 1) * 100).toFixed(1) + '%'; if (this.cache.grow !== w) { this.cache.grow = w; $('taGrowFill').style.width = w; }
+    const F = c.face ? c.face() : null, r = F ? F.lvl : rankOf(c.shown); // (a craft says what its own badge, bar, meters and goals show)
+    this.set('taRank', F ? F.badge : 'F' + r);
+    if (F) {
+      const ms = $('taMeters').children; for (let i = 0; i < ms.length; i++) { const v = Math.round(Math.max(0, Math.min(1, F.meters[i])) * 100), low = (c.meters[i][2] ? v > 70 : v < 30); if (this.cache['m' + i] !== v) { this.cache['m' + i] = v; ms[i].lastChild.firstChild.style.width = v + '%'; } if (this.cache['l' + i] !== low) { this.cache['l' + i] = low; ms[i].classList.toggle('low', low); } }
+      const gs = $('taGoals').children; for (let i = 0; i < gs.length; i++) { const [tx, ok] = F.goals[i], b = gs[i].lastChild; if (this.cache['g' + i] !== tx) { this.cache['g' + i] = tx; b.textContent = tx; } if (this.cache['o' + i] !== ok) { this.cache['o' + i] = ok; b.classList.toggle('ok', !!ok); } }
+    }
+    const w = (Math.max(0, Math.min(1, F ? F.bar : (c.shown - 1) / (MAX_S - 1))) * 100).toFixed(1) + '%'; if (this.cache.grow !== w) { this.cache.grow = w; $('taGrowFill').style.width = w; }
     if (r !== this.rankShown) { if (this.rankShown >= 0 && r > this.rankShown) { const b = $('taRank'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } this.rankShown = r; this.el.querySelectorAll('#taGrow .tick').forEach((t, i) => t.classList.toggle('got', i < r)); }
     const s = Math.ceil(left); this.set('taTime', Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
     const red = left < 15; if (this.cache.red !== red) { this.cache.red = red; $('taTime').style.color = red ? '#ff5a3a' : ''; }
     this.set('taScore', Math.round(be.shown).toLocaleString());
     const H = be.hits; this.set('taCombo', H && H.mult > 1 ? 'x' + H.mult + ' COMBO' : '');
     const n = this.tg.filter((t) => t.p.done).length; this.set('taTargets', n + '/' + this.tg.length);
-    const R = be.rule, tOk = n >= (R ? R.need : this.tg.length); if (this.cache.tOk !== tOk) { this.cache.tOk = tOk; $('taTargets').classList.toggle('ok', tOk); }
+    const R = be.rule, tOk = n >= (F && F.tgNeed != null ? F.tgNeed : R ? R.need : this.tg.length); if (this.cache.tOk !== tOk) { this.cache.tOk = tOk; $('taTargets').classList.toggle('ok', tOk); }
     const chips = $('taPois').children;
     this.tg.forEach((t, i) => { const st = t.p.done ? 'done' : t.h <= c.tw.maxH ? 'ready' : ''; /* (the storm's real reach, not just its F: a chip is bright only when the building will come down) */ if (t.st !== st) { if (st === 'done' && chips[i]) { chips[i].classList.add('boom'); } t.st = st; if (chips[i]) { chips[i].classList.toggle('done', st === 'done'); chips[i].classList.toggle('ready', st === 'ready'); } } });
     const pct = Math.round(be.pctDown());
-    this.set('taPct', '\u{1F4A5} ' + pct + '%' + (R ? ' / ' + R.pct + '%' : '')); const ok = R ? pct >= R.pct : be.score >= be.goal(); if (this.cache.pOk !== ok) { this.cache.pOk = ok; $('taPct').classList.toggle('ok', ok); }
+    this.set('taPct', F ? F.pct[0] : '\u{1F4A5} ' + pct + '%' + (R ? ' / ' + R.pct + '%' : '')); const ok = F ? !!F.pct[1] : R ? pct >= R.pct : be.score >= be.goal(); if (this.cache.pOk !== ok) { this.cache.pOk = ok; $('taPct').classList.toggle('ok', ok); }
     this.bannerT -= dt; if (this.bannerT <= 0 && this.cache.bOn !== false) { $('taBanner').style.opacity = 0; } this.cache.bOn = this.bannerT > 0;
     if ((this.mapT = (this.mapT || 0) - dt) <= 0) { this.mapT = 1 / 15; this.drawMap(); }
   }
@@ -208,6 +232,7 @@ export class TTHud {
       if (t.p.done) { g.font = 'bold ' + (13 * dpr) + 'px sans-serif'; g.fillStyle = '#7dff3a'; g.fillText('✓', x, y); }
       else { const ready = rk >= t.f; if (ready) { g.fillStyle = '#ffd24a66'; g.beginPath(); g.arc(x, y, 9 * dpr, 0, 6.2832); g.fill(); } g.globalAlpha = ready ? 1 : 0.6; g.font = (13 * dpr) + 'px sans-serif'; g.fillText(t.icon, x, y); g.globalAlpha = 1; } }
     if (be.foes && be.foes.eachDot) be.foes.eachDot((x, z, icon, col) => { const [px, py] = P2(x, z); g.strokeStyle = col; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(px, py, 7 * dpr, 0, 6.2832); g.stroke(); g.fillStyle = col; g.font = (11 * dpr) + 'px sans-serif'; g.fillText(icon, px, py); });
+    if (c.dots) c.dots(g, P2, dpr); // (the horde, on the gunship's map)
     if (c.moveTo) { const [x, y] = P2(c.moveTo[0], c.moveTo[1]); g.strokeStyle = '#ffd24a'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(x - 4 * dpr, y - 4 * dpr); g.lineTo(x + 4 * dpr, y + 4 * dpr); g.moveTo(x + 4 * dpr, y - 4 * dpr); g.lineTo(x - 4 * dpr, y + 4 * dpr); g.stroke(); }
     { const [x, y] = P2(c.tw.x, c.tw.z); g.fillStyle = '#ffffff'; g.strokeStyle = '#ff7a3a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(x, y, Math.max(3 * dpr, c.tw.reach * k), 0, 6.2832); g.fill(); g.stroke(); }
     g.restore();

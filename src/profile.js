@@ -16,7 +16,7 @@ export const WEATHER_LEVEL = { clear: 1, rain: 2, fog: 2, storm: 4, snow: 4, hea
 
 // Be The Disaster: the level at which each disaster can be played
 // the big spectacles come later (playtests: the earthquake and meteors out-scored everything that opened after them)
-export const BE_LEVEL = { tornado: 1, sinkhole: 1, zombies: 1, riot: 2, quake: 6, flood: 3, meteor: 8, lava: 4, haboob: 4, coldwave: 5, tsunami: 5, saucer: 6, solar: 6, tripod: 7, volcano: 9, blackhole: 8, nuclear: 9, meltdown: 10, villains: 3, worm: 6, kaiju: 8 };
+export const BE_LEVEL = { tornado: 1, sinkhole: 1, zombies: 1, riot: 2, quake: 6, flood: 3, meteor: 8, lava: 4, haboob: 4, coldwave: 5, tsunami: 5, saucer: 6, solar: 6, tripod: 7, volcano: 9, blackhole: 8, nuclear: 9, meltdown: 10, villains: 3, worm: 6, kaiju: 8, beam: 1, airraid: 1 };
 
 export const UPGRADES = [
   { id: 'squad4', name: 'Four-officer cruisers', cost: 3000, level: 7, desc: 'Every cruiser carries four officers instead of two.' },

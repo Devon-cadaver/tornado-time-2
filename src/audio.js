@@ -420,6 +420,7 @@ export class Audio {
     if (D && (D.weather.type === 'rain' || D.weather.type === 'storm')) want.rain = D.weather.type === 'storm' ? 0.3 : 0.18;
     if (g.fire) want.fire = Math.min(0.8, g.fire.firesWithin(tg.x, tg.z, 160).length * 0.2) * (0.5 + 0.5 * zoom);
     if (g.helis) { let best = 1e9, hl = null; for (const h of g.helis.list) { const d = Math.hypot(h.x - cam.x, h.y - cam.y, h.z - cam.z); if (d < best) { best = d; hl = h; } } if (hl) { want.rotor = Math.min(0.8, 220 / best); pan.rotor = this.place(hl.x, hl.y, hl.z, 1).pan; } }
+    { const c = g.mode && g.mode.ctl; if (c && c.rotor && !c.gone && !g.mode.ended) { const d = Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z) || 1; want.rotor = Math.max(want.rotor, Math.min(0.42, 90 / d)); pan.rotor = this.place(c.x, c.y, c.z, 1).pan; } } // Tornado Time 2: the gunship the player flies (tt2air.js)
     for (const name in this.loops) {
       const L = this.loops[name]; L.g.gain.setTargetAtTime((want[name] || 0) * 0.9, now, 0.4);
       if (L.p && pan[name] != null) L.p.pan.setTargetAtTime(pan[name], now, 0.2);

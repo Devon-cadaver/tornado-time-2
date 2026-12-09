@@ -24,8 +24,9 @@ const CSS = `.tt2foe{position:fixed;left:0;top:0;z-index:6;pointer-events:none;d
 .tt2foe.tag{font-size:12px;padding:2px 7px;border-radius:9px;background:#000a}`;
 
 export class Foes {
-  constructor(be) {
-    this.be = be; this.g = be.g; this.D = be.D; this.scene = be.D.ctx.scene; this.t = 0; this.planes = []; this.tanks = []; this.squads = []; this.furrows = []; this.pulled = []; this.shots = []; this.drops = []; this.chaser = null; this.rival = null; this.els = [];
+  // o (Beam 'Em Up's saucer, tt2beam.js): { craft: true: the army alone (no seeders, chaser or rival), aiming up at it; hurt: what its hits are called; bolt(x, y, z): its own shot on what is tapped }
+  constructor(be, o = {}) {
+    this.o = o; this.be = be; this.g = be.g; this.D = be.D; this.scene = be.D.ctx.scene; this.t = 0; this.planes = []; this.tanks = []; this.squads = []; this.furrows = []; this.pulled = []; this.shots = []; this.drops = []; this.chaser = null; this.rival = null; this.els = [];
     const k = this.k = Math.min(5, Math.floor(Math.max(0, PATH.indexOf(placeKey())) / 3)); // how far down the road this town is: the army and the seeders come sooner and in greater number (Tornado Time's level table)
     this.seedT = rnd(34, 42) - k * 4; this.chaserT = rnd(24, 30); this.rivalT = rnd(46, 56); this.tankT = 40; this.squadT = 30; this.extra = 0; this.seeded = 0; this.zapCd = 0; this.popT = 0; this.v = new THREE.Vector3();
     if (!document.getElementById('tt2foe-css')) { const s = document.createElement('style'); s.id = 'tt2foe-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -41,7 +42,8 @@ export class Foes {
   eachDot(f) { for (const p of this.planes) f(p.g.position.x, p.g.position.z, '✈', '#9fd6ff'); if (this.chaser) f(this.chaser.x, this.chaser.z, '\u{1F4F7}', '#ffffff'); for (const t of this.tanks) f(t.x, t.z, '✖', '#ff5a3a'); for (const q of this.squads) f(q.x, q.z, '•', '#c8d48a'); if (this.rival && !this.rival.dead) f(this.rival.tw.x, this.rival.tw.z, '\u{1F32A}', '#ff9a3a'); }
   pts(n, x, y, z, label) { this.be.extra += n; this.be.hits.pop(x, y, z, label + ' +' + n); } // score, and the number floats up where it happened
   grow(m) { this.P.grow(m); const c = this.ctl; if (c) c.boostT = Math.max(c.boostT || 0, 2.2); } // feeding on an enemy: bigger, and a short speed boost
-  shrink(m, x, z) { this.P.grow(-m); if (this.popT <= 0) { this.popT = 0.6; this.be.hits.pop(x ?? this.P.x, 40, z ?? this.P.z, '-SIZE', 'car'); } }
+  shrink(m, x, z) { this.P.grow(-m); if (this.popT <= 0) { this.popT = this.o.craft ? 1.8 : 0.6; this.be.hits.pop(x ?? this.P.x, this.o.craft ? this.P.H : 40, z ?? this.P.z, this.o.hurt || '-SIZE', 'car'); } }
+  bolt(x, y, z, from) { if (this.o.bolt) this.o.bolt(x, y, z); else this.D.strike(x, z, { from }); } // what strikes a tapped enemy: lightning, or the craft's own shot
   boom(x, y, z, s = 1) { sfx(s > 1.4 ? 'boomBig' : 'boom', x, y, z, { gain: Math.min(1, 0.6 + s * 0.3) }); const f = this.D.ctx.fire; f.burst(x, y, z, 12, 5 * s); f.burst(x + 3 * s, y, z - 2 * s, 8, 4 * s); f.dustCloud(x, z, 7 * s, 12 * s); this.D.shake(0.35 * s); }
   scr(x, y, z) { // the screen point of a world point, bent the way the world is
     const c = this.g.camera, r = { left: 0, top: 0, width: innerWidth, height: innerHeight }, /* (the canvas fills the window: no layout read for every enemy every frame) */ t = CURVE.c.value, v = this.v;
@@ -157,19 +159,19 @@ export class Foes {
     g.position.set(x, 0, z); this.scene.add(g); this.squads.push({ g, x, z, dx: 1, dz: 0, cd: rnd(1, 2.5) });
   }
   killSquad(q) { this.scene.remove(q.g); const i = this.squads.indexOf(q); if (i >= 0) this.squads.splice(i, 1); }
-  zapSquad(q) { this.D.strike(q.x, q.z, { from: 70 }); this.boom(q.x, 2, q.z, 0.8); this.pts(120, q.x, 8, q.z, 'SQUAD'); this.killSquad(q); }
+  zapSquad(q) { this.bolt(q.x, 2, q.z, 70); this.boom(q.x, 2, q.z, 0.8); this.pts(120, q.x, 8, q.z, 'SQUAD'); this.killSquad(q); }
   updateSquads(dt) {
     const P = this.P;
     this.squadT -= dt; if (this.squadT <= 0) { this.squadT = 26; if (this.squads.length < 2 + this.k) this.spawnSquad(); }
     for (let i = this.squads.length - 1; i >= 0; i--) {
       const q = this.squads[i], dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz), near = 60 + P.reach * 1.6;
-      if (d < P.reach * 1.05 + 5) { this.pts(120, q.x, 8, q.z, 'SOLDIERS'); this.grow(30); this.squads.splice(i, 1); this.pull(q.g, null); continue; }
+      if (d < P.reach * 1.05 + 5) { this.pts(this.o.craft ? 180 : 120, q.x, 8, q.z, this.o.craft ? 'SQUAD BEAMED' : 'SOLDIERS'); this.grow(30); this.squads.splice(i, 1); this.pull(q.g, null); continue; }
       if (d > near) this.drive(q, P.x, P.z, 9, dt); else { q.g.position.set(q.x, 0, q.z); this.face(q, P.x, P.z, dt); }
       q.cd -= dt; if (d < near + 40 && q.cd <= 0) { q.cd = rnd(0.5, 0.9); this.shoot(q); }
     }
   }
   shoot(q) { // a tracer from one of the three, straight at the funnel
-    const P = this.P, m = new THREE.Mesh(BX, M.tracer), from = new THREE.Vector3(q.x + rnd(-3, 3), 2.4, q.z + rnd(-2, 2)), to = new THREE.Vector3(P.x + rnd(-4, 4), rnd(5, 16), P.z + rnd(-4, 4)), T = from.distanceTo(to) / 150;
+    const P = this.P, m = new THREE.Mesh(BX, M.tracer), from = new THREE.Vector3(q.x + rnd(-3, 3), 2.4, q.z + rnd(-2, 2)), to = new THREE.Vector3(P.x + rnd(-4, 4), this.o.craft ? P.H + rnd(-2, 2) : rnd(5, 16), P.z + rnd(-4, 4)), T = from.distanceTo(to) / 150;
     m.scale.set(0.25, 0.25, 3.2); m.position.copy(from); m.lookAt(to); this.scene.add(m); this.shots.push({ m, vel: to.clone().sub(from).divideScalar(T), life: T, b: true }); sfx('shot', from.x, from.y, from.z, { gain: 0.7 });
   }
 
@@ -206,13 +208,13 @@ export class Foes {
     const [x, z] = this.roadPoint(220, 520), g = makeTank(); g.position.set(x, 0, z); this.scene.add(g); this.tanks.push({ g, x, z, dx: 1, dz: 0, cd: rnd(2, 4), arrow: this.mark('▲') });
   }
   killTank(t) { this.scene.remove(t.g); this.unmark(t.arrow); const i = this.tanks.indexOf(t); if (i >= 0) this.tanks.splice(i, 1); }
-  zapTank(t) { this.D.strike(t.x, t.z, { from: 70 }); this.boom(t.x, 2, t.z, 1); this.pts(150, t.x, 8, t.z, 'TANK'); this.killTank(t); }
+  zapTank(t) { this.bolt(t.x, 3, t.z, 70); this.boom(t.x, 2, t.z, 1); this.pts(150, t.x, 8, t.z, 'TANK'); this.killTank(t); }
   updateTanks(dt) {
     const P = this.P, rk = this.rank();
     this.tankT -= dt; if (this.tankT <= 0) { this.tankT = 30; if (this.tanks.length < 4 + Math.floor(this.k / 2)) this.spawnTank(P); }
     for (let i = this.tanks.length - 1; i >= 0; i--) {
       const t = this.tanks[i], dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz), near = 100 + P.reach * 1.5;
-      if (rk >= 2 && d < P.reach * 1.1 + 8) { this.pts(200, t.x, 8, t.z, 'TANK'); this.grow(60); this.toast('TANK SUCKED UP!'); this.tanks.splice(i, 1); this.unmark(t.arrow); this.pull(t.g, (q) => this.boom(q.x, q.y, q.z, 0.8)); continue; }
+      if (rk >= 2 && d < P.reach * 1.1 + 8) { this.pts(200, t.x, 8, t.z, 'TANK'); this.grow(60); this.toast(this.o.craft ? 'TANK BEAMED UP!' : 'TANK SUCKED UP!'); this.tanks.splice(i, 1); this.unmark(t.arrow); this.pull(t.g, (q) => this.boom(q.x, q.y, q.z, 0.8)); continue; }
       if (d > near) this.drive(t, P.x, P.z, 14, dt); else if (d < near - 45) this.drive(t, t.x + dx * 10, t.z + dz * 10, 14, dt); else t.g.position.set(t.x, 0, t.z);
       const tur = t.g.userData.tur; let w = Math.atan2(P.x - t.x, P.z - t.z) - t.g.rotation.y - tur.rotation.y; w = Math.atan2(Math.sin(w), Math.cos(w)); tur.rotation.y += w * Math.min(1, dt * 4);
       t.cd -= dt; if (d < 150 + P.reach * 2 && t.cd <= 0) { t.cd = rnd(2, 3.5); this.fire(t); }
@@ -226,7 +228,7 @@ export class Foes {
   }
   fire(t) {
     const P = this.P, tur = t.g.userData.tur, m = new THREE.Mesh(SP, M.shell), from = new THREE.Vector3(); t.g.userData.muzzle.getWorldPosition(from); m.scale.setScalar(1.6); m.position.copy(from); this.scene.add(m);
-    const to = new THREE.Vector3(P.x + rnd(-6, 6), rnd(6, P.H * 0.3), P.z + rnd(-6, 6)), T = from.distanceTo(to) / 90, vel = to.clone().sub(from).divideScalar(T); vel.y += 7 * T; // a gentle arc
+    const to = new THREE.Vector3(P.x + rnd(-6, 6), this.o.craft ? P.H : rnd(6, P.H * 0.3), P.z + rnd(-6, 6)), T = from.distanceTo(to) / 90, vel = to.clone().sub(from).divideScalar(T); vel.y += 7 * T; // a gentle arc
     this.shots.push({ m, vel, life: T }); this.D.ctx.fire.burst(from.x, from.y, from.z, 3, 2); sfx('rifle', from.x, from.y, from.z, { gain: 1, rate: 0.55 });
   }
 
@@ -287,7 +289,8 @@ export class Foes {
   update(dt) {
     if (!dt || !this.P || !this.P.alive) return;
     this.t += dt; this.zapCd -= dt; this.popT -= dt;
-    this.updatePlanes(dt); this.updateFurrows(dt); this.updateChaser(dt); this.updateTanks(dt); this.updateSquads(dt); this.updateRival(dt); this.updatePulled(dt);
+    if (!this.o.craft) { this.updatePlanes(dt); this.updateFurrows(dt); this.updateChaser(dt); }
+    this.updateTanks(dt); this.updateSquads(dt); if (!this.o.craft) this.updateRival(dt); this.updatePulled(dt);
   }
   // a tap on an enemy zaps it instead of moving the storm. Returns true if it hit one
   tap(cx, cy) {

@@ -42,6 +42,9 @@ const CSS = `
 .t2how .card{width:min(92vw,360px);background:#1a120cf8;border:3px solid #e8a33a;border-radius:18px;box-shadow:0 0 0 4px #1a120c,0 0 0 6px #6b4a22,0 0 26px #ff7a1a55;padding:16px 16px 14px}
 .t2how h2{margin:0 0 8px;text-align:center;font:900 26px/1 Impact,'Arial Black',sans-serif;letter-spacing:.05em;color:#7dff3a;text-shadow:0 3px 0 #2a1708}
 .t2how .r{display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #e8a33a33}.t2how .r i{font-style:normal;font-size:23px;text-align:center}.t2how .r b{color:#ffd24a}
+.t2how .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-height:min(62vh,430px);overflow-y:auto;padding:2px;-webkit-overflow-scrolling:touch}
+.t2how .grid button{display:grid;justify-items:center;gap:3px;margin:0;padding:7px 3px 6px;border-radius:12px;border:2px solid #6b4a22;background:#120c08;color:#fff3dc;font:700 10.5px/1.1 system-ui,sans-serif;letter-spacing:0;box-shadow:none}
+.t2how .grid button.on{border-color:#7dff3a;box-shadow:0 0 10px #7dff3a88}.t2how .grid button u{width:44px;height:44px;border-radius:50%;border:2px solid #e8a33a;display:grid;place-content:center;font-size:21px;text-decoration:none;text-shadow:0 1px 3px #000}
 .t2how button{display:block;margin:10px auto 0;padding:10px 30px;border-radius:30px;border:3px solid #d8ffc0;background:#7dff3a;color:#13200a;font:900 18px Impact,'Arial Black',sans-serif;letter-spacing:.08em;box-shadow:0 5px 0 #3f8f1f;cursor:pointer}`;
 let done = false;
 export function radarCss() { if (done) return; done = true; const st = document.createElement('style'); st.id = 't2m-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -55,10 +58,23 @@ export function row(...bs) { const r = document.createElement('div'); r.classNam
 // keep a menu's taps from reaching the town under it
 export function shield(el) { for (const ev of ['pointerdown', 'pointerup', 'click', 'touchstart', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation()); return el; }
 // HOW TO PLAY: one card, this game's own rules
-const HOW = [['\u{1F446}', '<b>Drag</b> anywhere to steer the storm. Pinch, or + and −, to zoom.'], ['\u{1F3DA}\u{FE0F}', '<b>Wreck</b> buildings, cars and trees to grow, from F0 up to F5.'], ['\u{1F3AF}', '<b>Targets</b> are worth the most. Some need a bigger storm first.'],
-  ['⚡', '<b>Tap an enemy</b> to strike it with lightning: planes, the chaser, tanks, the rival twister.'], ['\u{1F5FA}\u{FE0F}', '<b>Tap the map</b> and the storm heads there.'], ['⏱\u{FE0F}', 'Wreck enough before the clock runs out and the <b>next town</b> opens.']];
-export function howTo() {
+const HOW = { tornado: [['\u{1F446}', '<b>Drag</b> anywhere to steer the storm. Pinch, or + and −, to zoom.'], ['\u{1F3DA}\u{FE0F}', '<b>Wreck</b> buildings, cars and trees to grow, from F0 up to F5.'], ['\u{1F3AF}', '<b>Targets</b> are worth the most. Some need a bigger storm first.'],
+  ['⚡', '<b>Tap an enemy</b> to strike it with lightning: planes, the chaser, tanks, the rival twister.'], ['\u{1F5FA}\u{FE0F}', '<b>Tap the map</b> and the storm heads there.'], ['⏱\u{FE0F}', 'Wreck enough before the clock runs out and the <b>next town</b> opens.']],
+  beam: [['\u{1F446}', '<b>Drag</b> anywhere to fly the saucer. Pinch, or + and −, to zoom.'], ['\u{1F47D}', '<b>The beam</b> takes whoever is under you. Every one fills the bar: E1 up to E5.'], ['\u{1F4A5}', '<b>The death ray</b> fires by itself at the nearest building. It gets heavier with each E.'],
+    ['\u{1F3AF}', '<b>Tap an enemy</b> to ray it: tanks and soldiers drain your energy.'], ['☢\u{FE0F}', '<b>NUKE</b> opens at E4. It takes a while to charge again.'], ['⏱\u{FE0F}', 'Beam enough people, wreck enough of the town and two targets before the clock runs out.']],
+  airraid: [['\u{1F446}', '<b>Drag</b> anywhere to fly the gunship. The door gun fires by itself.'], ['\u{1F680}', '<b>FIRE</b> sends a rocket at the thickest of the horde. Double tap the ground to put one there.'], ['\u{1F9DF}', '<b>Cut the horde down</b> to the number shown before the clock runs out. They bite, and it grows.'],
+    ['⚠\u{FE0F}', '<b>Collateral:</b> every civilian or building you hit fills it. Full, and you are grounded.'], ['\u{1F7E2}', '<b>Spitters</b> lob acid at you. Keep moving.'], ['\u{1F4E6}', '<b>Kills</b> bring supplies: bigger rockets, a salvo, then the nuke.']] };
+// a choice from a list (a skin): items [{ key, icon, name, sw: its colours as a CSS background }]; fn(key) when one is taken
+export function pick(title, items, cur, fn) {
   radarCss(); const el = shield(document.createElement('div')); el.className = 't2how';
-  el.innerHTML = '<div class="card"><h2>HOW TO PLAY</h2>' + HOW.map((h) => '<div class="r"><i>' + h[0] + '</i><span>' + h[1] + '</span></div>').join('') + '<button type="button">GOT IT</button></div>';
+  el.innerHTML = '<div class="card"><h2>' + title + '</h2><div class="grid">' + items.map((t, i) => '<button type="button" data-i="' + i + '"' + (t.key === cur ? ' class="on"' : '') + '><u style="background:' + (t.sw || '#1a120c') + '">' + t.icon + '</u>' + t.name + '</button>').join('') + '</div><button type="button" class="x">CLOSE</button></div>';
+  for (const b of el.querySelectorAll('.grid button')) b.onclick = () => { fn(items[+b.dataset.i].key); el.remove(); };
+  el.querySelector('.x').onclick = () => el.remove(); el.onclick = (e) => { if (e.target === el) el.remove(); }; document.body.appendChild(el);
+  const on = el.querySelector('.on'); if (on) on.scrollIntoView({ block: 'center' });
+}
+export function howTo(kind) {
+  radarCss(); const el = shield(document.createElement('div')); el.className = 't2how';
+  el.innerHTML = '<div class="card"><h2>HOW TO PLAY</h2>' + (HOW[kind] || HOW.tornado).map((h) => '<div class="r"><i>' + h[0] + '</i><span>' + h[1] + '</span></div>').join('') + '<button type="button">GOT IT</button></div>';
   el.querySelector('button').onclick = () => el.remove(); el.onclick = (e) => { if (e.target === el) el.remove(); }; document.body.appendChild(el);
 }
+

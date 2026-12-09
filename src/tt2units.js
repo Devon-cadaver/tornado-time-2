@@ -185,3 +185,111 @@ export function makeSoldier() {
     box(0.1, 0.16, 1.7, 0.16, 1.86, 0.86, S_GUN, { rx: -0.3 }), box(0.1, 0.3, 0.14, 0.16, 1.62, 0.6, S_GUN));
   const g = new THREE.Group(), m = mesh(p); m.scale.setScalar(1.15); g.add(m); return g;
 }
+
+// a flat ring (a torus laid in the xz plane), for stripes and rims around the saucer
+function ring(R, r, y, hex, seg = 32) { const g = new THREE.TorusGeometry(R, r, 6, seg); g.rotateX(Math.PI / 2); g.translate(0, y, 0); return paint(g, hex, 0.1); }
+
+// ---------------------------------------------------------------- the flying saucer: a worn silver lens, glass dome, lamps turning round the rim
+export function makeSaucer(look = {}) {
+  const L = Object.assign({ hull: 0xb9c0c4, hull2: 0x7d868c, trim: 0xd94f2a, dome: 0x7fd6c8, glow: 0x7dff3a }, look);
+  seed = 61; const g = new THREE.Group(), p = [], TAU = Math.PI * 2, K_DARK = '#25292c', K_PILOT = '#2a4a46';
+  // the lens: a belly cone, the rim, two stacked cones on top, the collar the dome sits in
+  p.push(cyl(10.6, 3.2, 2.0, 0, -0.9, 0, L.hull2, 'y', 40, { shade: 0.45 }), cyl(11, 10.7, 0.6, 0, 0.2, 0, L.hull2, 'y', 40),
+    cyl(8.0, 10.8, 1.2, 0, 0.9, 0, L.hull, 'y', 40), cyl(4.4, 8.0, 1.0, 0, 2.0, 0, L.hull, 'y', 40), cyl(3.4, 4.3, 0.35, 0, 2.65, 0, L.hull2, 'y', 32),
+    cyl(10.0, 10.45, 0.3, 0, 0.65, 0, L.trim, 'y', 40), cyl(6.2, 6.9, 0.25, 0, 1.95, 0, L.trim, 'y', 32));
+  p.push(ring(3.3, 0.14, 2.85, L.trim, 32), ring(8.0, 0.14, -0.6, L.hull, 40), ring(5.6, 0.12, -1.2, L.hull, 32), ring(10.75, 0.1, -0.12, L.hull, 40));
+  // panel lines and vents radiating over the top, the plates of the mid ring between the lamps
+  for (let i = 0; i < 12; i++) {
+    const a = i * TAU / 12, b = a + TAU / 24, s = Math.sin, c = Math.cos;
+    p.push(box(0.14, 0.06, 2.0, s(a) * 9.0, 1.1, c(a) * 9.0, L.hull2, { rx: 0.405, ry: a }), box(1.0, 0.07, 1.2, s(b) * 9.0, 1.1, c(b) * 9.0, K_DARK, { rx: 0.405, ry: b }),
+      box(0.12, 0.05, 2.8, s(a) * 6.2, 2.03, c(a) * 6.2, L.hull2, { rx: 0.271, ry: a }),
+      box(3.6, 0.5, 0.3, s(b) * 10.75, 0.2, c(b) * 10.75, i % 2 ? L.hull : L.hull2, { ry: b }));
+  }
+  // landing pods under the belly: a strut, a flared foot, a small lamp in each
+  const podLamps = [];
+  for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * TAU / 4, x = Math.sin(a) * 6.4, z = Math.cos(a) * 6.4;
+    p.push(cyl(0.22, 0.3, 0.9, x, -1.45, z, L.hull2, 'y', 8), cyl(0.55, 0.95, 0.35, x, -1.95, z, L.hull, 'y', 12)); podLamps.push(ball(0.3, x, -2.12, z, '#fff', 0.4, 8)); }
+  // the emitter on the belly: a housing, a rim, three spokes over the glowing disc
+  p.push(cyl(3.3, 2.6, 0.3, 0, -1.95, 0, L.hull2, 'y', 24), ring(2.5, 0.1, -2.02, L.trim, 24));
+  for (let i = 0; i < 3; i++) p.push(box(0.2, 0.08, 2.2, 0, -2.2, 0, L.hull2, { ry: i * Math.PI / 3 }));
+  // inside the dome: a deck, a console, the pilot (a tall dark body, a big head, two slanted eyes)
+  p.push(cyl(2.9, 2.9, 0.15, 0, 2.8, 0, L.hull2, 'y', 20), box(1.3, 0.45, 0.5, 0, 3.1, 1.3, K_DARK, { top: [0.8, 0.7] }), box(0.8, 0.5, 0.6, 0, 3.2, -0.2, K_PILOT),
+    ball(0.5, 0, 3.55, -0.2, K_PILOT, 1.5, 10), ball(0.42, 0, 4.2, -0.15, K_PILOT, 1.2, 10), box(0.16, 0.07, 0.1, -0.17, 4.22, 0.22, '#0a0f0e', { rz: 0.4 }), box(0.16, 0.07, 0.1, 0.17, 4.22, 0.22, '#0a0f0e', { rz: -0.4 }));
+  // an aerial on top of the dome
+  p.push(cyl(0.03, 0.07, 0.8, 0, 5.3, 0, L.hull2, 'y', 5), ball(0.1, 0, 5.72, 0, L.trim, 1, 6));
+  g.add(mesh(p));
+  // the glass dome: its own see-through material so the pilot shows
+  const domeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.55, depthWrite: false }), dome = mesh([ball(3.0, 0, 2.6, 0, L.dome, 0.8, 20)], domeMat);
+  dome.castShadow = false; g.add(dome);
+  // the belly emitter (a glowing disc and lens) and the pod lamps share one material
+  const glowMat = lamp(L.glow); g.add(glow([cyl(1.9, 1.9, 0.12, 0, -2.14, 0, '#fff', 'y', 20), ball(1.3, 0, -2.0, 0, '#fff', 0.22, 14), ...podLamps], glowMat));
+  // the rim lamps: twelve round lamps in their own group, which the game turns (their bezels turn with them)
+  const spin = new THREE.Group(), lampMat = lamp(L.glow), bez = [], lit = [];
+  for (let i = 0; i < 12; i++) { const a = i * TAU / 12, s = Math.sin(a), c = Math.cos(a);
+    bez.push(ball(0.55, s * 10.9, 0.2, c * 10.9, L.hull2, 0.9, 8)); lit.push(ball(0.4, s * 11.1, 0.2, c * 11.1, '#fff', 0.9, 8)); }
+  spin.add(mesh(bez), glow(lit, lampMat)); g.add(spin);
+  g.userData.spin = spin; g.userData.lamps = lampMat; g.userData.glowMat = glowMat; g.userData.radius = 11; return g;
+}
+
+// ---------------------------------------------------------------- the gunship: a tandem-cockpit attack helicopter, chin gun, rocket pods, a rotor that blurs
+export function makeGunship(look = {}) {
+  const L = Object.assign({ hull: 0x4d5a3a, hull2: 0x3a4430, trim: 0xe8a33a, glass: 0x4f7d8f, glow: 0xff5a3a }, look);
+  seed = 73; const g = new THREE.Group(), p = [], G_DARK = '#1d2022', G_MET = '#7d8185', G_TYRE = '#141414', G_BLACK = '#0a0a0a';
+  // the fuselage: a narrow forward tub, a wider engine bay, a keel, the spine, the nose wedge, the tail cone
+  p.push(box(1.9, 1.7, 6.4, 0, 1.65, 3.3, L.hull, { top: [0.8, 0.9], bot: [0.8, 0.9] }), box(2.6, 1.9, 4.4, 0, 2.35, -1.1, L.hull, { top: [0.9, 1] }), box(1.6, 0.7, 4.2, 0, 1.05, -1.0, L.hull2, { bot: [0.7, 0.9], shade: 0.4 }),
+    box(2.2, 1.0, 4.0, 0, 3.6, -1.6, L.hull, { top: [0.8, 0.9] }), box(1.7, 1.3, 2.0, 0, 1.85, 6.7, L.hull, { top: [0.7, 0.5], shear: [0, -0.5] }),
+    cyl(1.0, 0.72, 2.2, 0, 3.2, -3.4, L.hull, 'z', 12, { sx: 1.1 }));
+  // the cockpits: the gunner low in front, the pilot higher behind, each in its own sloped glass with a frame, an armour partition between
+  p.push(box(1.5, 0.5, 2.4, 0, 2.6, 4.6, L.hull2), box(1.2, 0.9, 2.0, 0, 3.05, 4.6, L.glass, { top: [0.7, 0.5], shear: [0, -0.35] }), box(0.08, 0.06, 1.8, 0, 3.52, 4.3, L.hull2),
+    box(1.6, 0.5, 2.6, 0, 3.55, 1.5, L.hull2), box(1.2, 0.9, 2.4, 0, 4.05, 1.4, L.glass, { top: [0.7, 0.5], shear: [0, -0.3] }), box(0.08, 0.06, 2.0, 0, 4.52, 1.1, L.hull2),
+    box(1.3, 1.0, 0.15, 0, 3.3, 3.1, L.hull2, { top: [1, 0.8] }));
+  for (const s of [-1, 1]) p.push(box(0.14, 0.8, 2.0, s * 0.95, 2.95, 4.6, L.hull2), box(0.06, 0.2, 6.0, s * 0.96, 1.85, 3.3, L.trim));
+  // the nose: a sensor turret with two lenses
+  p.push(cyl(0.4, 0.45, 0.3, 0, 2.5, 6.9, L.hull2, 'y', 10), ball(0.5, 0, 2.8, 6.95, L.hull2, 0.9, 12), ball(0.22, 0, 2.85, 7.4, '#18232c', 1, 8), ball(0.13, 0.3, 2.62, 7.3, '#18232c', 1, 6), ball(0.13, -0.3, 2.62, 7.3, '#18232c', 1, 6));
+  // the engines on the shoulders: a nacelle each, a lipped intake with a dark throat, a hot exhaust, vents, a cover panel
+  for (const s of [-1, 1]) {
+    p.push(cyl(0.75, 0.75, 4.2, s * 1.15, 3.6, -1.8, L.hull, 'z', 14), cyl(0.8, 0.7, 0.25, s * 1.15, 3.6, 0.35, L.hull2, 'z', 14), cyl(0.58, 0.58, 0.1, s * 1.15, 3.6, 0.44, G_DARK, 'z', 12),
+      cyl(0.6, 0.42, 0.8, s * 1.15, 3.6, -4.3, L.hull2, 'z', 12), cyl(0.38, 0.38, 0.1, s * 1.15, 3.6, -4.72, G_BLACK, 'z', 10), box(0.5, 0.06, 1.4, s * 1.15, 4.36, -1.5, L.hull2));
+    for (let i = 0; i < 3; i++) p.push(box(0.04, 0.12, 0.35, s * 1.91, 3.7, -0.5 - i * 0.7, G_DARK));
+  }
+  // the rotor mast, its fairing, a ring of dark rivets down the spine
+  p.push(box(1.5, 0.6, 2.4, 0, 4.4, -1.0, L.hull2, { top: [0.7, 0.7] }), cyl(0.22, 0.28, 0.9, 0, 4.95, -1.0, L.hull2, 'y', 10));
+  for (let i = 0; i < 3; i++) p.push(box(1.8, 0.03, 0.05, 0, 4.12, -2.4 + i * 0.7, G_DARK));
+  // the tail: a tapering boom, a band of the accent colour, a swept fin with a striped tip, a gearbox, the stabiliser with end plates
+  p.push(cyl(0.7, 0.28, 5.2, 0, 3.4, -6.8, L.hull, 'z', 10), cyl(0.55, 0.5, 0.35, 0, 3.4, -6.4, L.trim, 'z', 10), box(0.18, 2.6, 1.9, 0, 4.6, -9.0, L.hull, { top: [1, 0.5], shear: [0, -0.9] }),
+    box(0.2, 0.45, 0.9, 0, 5.45, -9.75, L.trim, { shear: [0, -0.1] }), box(0.3, 0.4, 0.5, 0.15, 4.0, -9.6, L.hull2));
+  for (const s of [-1, 1]) p.push(box(2.4, 0.1, 1.1, s * 1.35, 3.45, -8.8, L.hull2, { top: [0.8, 0.7], ry: s * 0.15 }), box(0.08, 0.55, 0.8, s * 2.5, 3.5, -8.85, L.hull));
+  // stub wings with a trimmed tip, a pylon, a rocket pod with its tube faces, and a missile on a rail at the tip
+  const pods = [];
+  for (const s of [-1, 1]) {
+    p.push(box(3.6, 0.18, 1.8, s * 3.1, 2.3, 0.3, L.hull, { top: [0.95, 0.75] }), box(0.2, 0.2, 1.7, s * 4.9, 2.3, 0.3, L.trim), box(0.2, 0.5, 0.6, s * 3.2, 1.95, 0.9, L.hull2),
+      cyl(0.5, 0.5, 2.2, s * 3.2, 1.6, 0.9, L.hull2, 'z', 12), cyl(0.52, 0.52, 0.18, s * 3.2, 1.6, 0.0, L.trim, 'z', 12), cyl(0.47, 0.47, 0.06, s * 3.2, 1.6, 2.0, L.hull, 'z', 12));
+    for (let i = 0; i < 7; i++) { const a = i * Math.PI / 3, r = i ? 0.3 : 0; p.push(cyl(0.12, 0.12, 0.1, s * 3.2 + Math.sin(a) * r, 1.6 + Math.cos(a) * r, 2.03, G_BLACK, 'z', 8)); }
+    pods.push([s * 3.2, 1.6, 2.04]);
+    p.push(box(0.22, 0.14, 2.4, s * 4.55, 2.15, 0.9, G_DARK), cyl(0.11, 0.11, 2.0, s * 4.55, 1.95, 0.9, L.hull, 'z', 6), cyl(0.02, 0.11, 0.4, s * 4.55, 1.95, 2.1, L.hull2, 'z', 6),
+      box(0.5, 0.03, 0.3, s * 4.55, 1.95, -0.0, G_DARK), box(0.03, 0.5, 0.3, s * 4.55, 1.95, -0.0, G_DARK));
+  }
+  // landing gear: two main legs with wheels, a tail wheel on a long strut
+  for (const s of [-1, 1]) p.push(box(0.18, 1.15, 0.22, s * 1.55, 0.95, 1.6, L.hull2, { rz: s * 0.45 }), cyl(0.4, 0.4, 0.32, s * 1.85, 0.4, 1.6, G_TYRE, 'x', 12), cyl(0.2, 0.2, 0.34, s * 1.85, 0.4, 1.6, G_MET, 'x', 8));
+  p.push(box(0.14, 2.6, 0.14, 0, 1.8, -8.7, L.hull2), cyl(0.3, 0.3, 0.2, 0, 0.32, -8.7, G_TYRE, 'x', 10), cyl(0.15, 0.15, 0.22, 0, 0.32, -8.7, G_MET, 'x', 6));
+  // aerials: two whips on the back, one blade on the boom, one under the belly
+  p.push(cyl(0.02, 0.03, 1.2, 0.5, 4.7, -3.0, G_DARK, 'y', 4), cyl(0.02, 0.03, 0.9, -0.5, 4.55, -2.4, G_DARK, 'y', 4), box(0.03, 0.4, 0.5, 0, 3.95, -6.0, G_DARK, { top: [1, 0.4] }), cyl(0.02, 0.03, 0.8, 0.3, 0.3, -1.5, G_DARK, 'y', 4));
+  g.add(mesh(p));
+  // the chin gun: its own group under the nose so the game can turn it; the muzzle is a marker at the barrel's end
+  const gun = new THREE.Group(); gun.position.set(0, 1.0, 5.9); g.add(gun);
+  gun.add(mesh([cyl(0.35, 0.4, 0.3, 0, 0.18, 0, L.hull2, 'y', 10), ball(0.4, 0, 0, 0.1, L.hull2, 0.7, 10), box(0.5, 0.35, 0.8, 0, -0.05, 0.5, G_DARK), cyl(0.08, 0.08, 1.8, 0, -0.05, 1.2, G_DARK, 'z', 8), cyl(0.12, 0.12, 0.3, 0, -0.05, 2.15, G_MET, 'z', 8)]));
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, -0.05, 2.35); gun.add(muzzle);
+  // the main rotor: a hub, four blades with trim tips and root grips, and a faint disc so it still reads from above when it spins
+  const rotor = new THREE.Group(), q = [cyl(0.45, 0.55, 0.4, 0, 0.1, 0, L.hull2, 'y', 10), cyl(0.2, 0.2, 0.2, 0, 0.4, 0, G_DARK, 'y', 8)]; rotor.position.set(0, 5.45, -1.0); g.add(rotor);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, s = Math.sin(a), c = Math.cos(a);
+    q.push(box(0.55, 0.07, 7.0, s * 4.0, 0.05, c * 4.0, '#26292b', { ry: a }), box(0.56, 0.075, 0.9, s * 7.05, 0.05, c * 7.05, L.trim, { ry: a }), box(0.5, 0.16, 0.9, s * 0.95, 0.05, c * 0.95, G_DARK, { ry: a })); }
+  rotor.add(mesh(q));
+  const rd = new THREE.CircleGeometry(7.5, 36); rd.rotateX(-Math.PI / 2); rotor.add(new THREE.Mesh(rd, new THREE.MeshBasicMaterial({ color: 0xd8dcdc, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })));
+  // the tail rotor: on the +x side of the fin, two crossed blades the game spins about x
+  const tail = new THREE.Group(); tail.position.set(0.28, 4.0, -9.7); g.add(tail);
+  tail.add(mesh([cyl(0.12, 0.12, 0.2, 0, 0, 0, L.hull2, 'x', 8), box(0.04, 1.8, 0.22, 0.05, 0, 0, '#26292b'), box(0.04, 1.8, 0.22, 0.05, 0, 0, '#26292b', { rx: Math.PI / 2 }), box(0.05, 0.22, 0.26, 0.05, 0.85, 0, L.trim), box(0.05, 0.22, 0.26, 0.05, -0.85, 0, L.trim)]));
+  // lamps: a flashing tail lamp and belly lamp, red and green on the wingtips
+  g.add(blink(glow([ball(0.14, 0, 5.55, -10.3, '#fff', 1, 6)], lamp(L.glow)), true, 1.1, 0.2, 0), blink(glow([ball(0.17, 0, 0.7, 0.5, '#fff', 1, 6)], lamp(L.glow)), true, 1.1, 0.2, 0.5),
+    glow([ball(0.12, 5.05, 2.3, 0.3, '#fff', 1, 6)], lamp(0xff2a1a)), glow([ball(0.12, -5.05, 2.3, 0.3, '#fff', 1, 6)], lamp(0x2aff5a)));
+  g.userData.gun = gun; g.userData.muzzle = muzzle; g.userData.rotor = rotor; g.userData.tail = tail; g.userData.pods = pods; g.userData.span = 15; return g;
+}
